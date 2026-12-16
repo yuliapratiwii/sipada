@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Filament\Resources\SuratTugasResource\Pages;
+
+use App\Filament\Resources\SuratTugasResource;
+use App\Services\PenomoranService;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
+
+class CreateSuratTugas extends CreateRecord
+{
+    protected static string $resource = SuratTugasResource::class;
+
+    protected static ?string $title = 'Buat Surat Tugas + SPD';
+
+    protected function handleRecordCreation(array $data): Model
+    {
+        $peserta = $data['peserta_list'] ?? [];
+        unset($data['peserta_list']);
+
+        $suratTugas = app(PenomoranService::class)->terbitkanSuratTugas(
+            $data,
+            $peserta,
+            auth()->id(),
+            request()->ip()
+        );
+
+        return $suratTugas->peserta()->firstOrFail();
+    }
+
+    protected function getCreatedNotification(): ?Notification
+    {
+        return Notification::make()
+            ->success()
+            ->title('Data Surat Tugas & SPD Tersimpan!')
+            ->body('Setiap peserta telah dicatat pada barisnya masing-masing.');
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
+}

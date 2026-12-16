@@ -1,0 +1,396 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\SuratTugasResource\Pages\CreateSuratTugas;
+use App\Filament\Resources\SuratTugasResource\Pages\EditSuratTugas;
+use App\Filament\Resources\SuratTugasResource\Pages\ListSuratTugas;
+use App\Filament\Resources\SuratTugasResource\Pages\ViewSuratTugas;
+use App\Models\KodeArsip;
+use App\Models\SuratTugas;
+use App\Models\SuratTugasPeserta;
+use App\Models\UrutanNomor;
+use App\Models\User;
+use App\Services\PenomoranService;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\HtmlString;
+
+class SuratTugasResource extends Resource
+{
+    protected static ?string $model = SuratTugasPeserta::class;
+
+    protected static ?string $slug = 'surat-tugas';
+
+    protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedBriefcase;
+
+    protected static ?string $navigationLabel = 'Surat Tugas & SPD';
+
+    protected static ?string $modelLabel = 'Surat Tugas & SPD';
+
+    protected static ?string $pluralModelLabel = 'Surat Tugas & SPD';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Persuratan';
+
+    protected static ?int $navigationSort = 4;
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            // Form saat CREATE (bisa tambah banyak pegawai / mitra sekaligus; tiap orang jadi 1 baris)
+            Section::make('Informasi Surat Tugas')
+                ->columnSpanFull()
+                ->visibleOn('create')
+                ->schema([
+                    Grid::make(3)->schema([
+                        Select::make('jenis')
+                            ->label('Jenis Surat Tugas')
+                            ->options(SuratTugas::JENIS_LIST)
+                            ->required()
+                            ->default('Perjadin Organik Dalam Kota'),
+
+                        Select::make('sumber_anggaran')
+                            ->label('Sumber Anggaran')
+                            ->options(SuratTugas::SUMBER_ANGGARAN_LIST)
+                            ->required()
+                            ->default('DIPA'),
+
+                        TextInput::make('mak')
+                            ->label('MAK (Mata Anggaran Kegiatan)')
+                            ->default('054.01.GG.2899.BMA.006.005.A.524113')
+                            ->datalist([
+                                '054.01.GG.2899.BMA.006.005.A.524113',
+                                '054.01.GG.2899.BMA.006.005.A.521213',
+                                '054.01.GG.2898.BMA.006.005.A.524113',
+                                '054.01.GG.2902.FAN.ZZ1.051.A.524113',
+                            ])
+                            ->helperText('Contoh MAK sudah terisi, tinggal ubah angkanya atau pilih dari daftar.')
+                            ->extraAttributes(['class' => 'font-mono-nomor'])
+                            ->maxLength(120),
+                    ]),
+
+                    Grid::make(3)->schema([
+                        DatePicker::make('tanggal_surat')
+                            ->label('Tanggal Surat Tugas')
+                            ->required()
+                            ->default(now()),
+
+                        DatePicker::make('tanggal_mulai')
+                            ->label('Tanggal Mulai')
+                            ->required()
+                            ->default(now()),
+
+                        DatePicker::make('tanggal_selesai')
+                            ->label('Tanggal Selesai')
+                            ->required()
+                            ->default(now()),
+                    ]),
+
+                    Grid::make(2)->schema([
+                        Select::make('kode_arsip')
+                            ->label('Kode Arsip')
+                            ->searchable()
+                            ->required()
+                            ->live()
+                            ->default('KP.650')
+                            ->placeholder('Pilih atau ketik kode/uraian arsip...')
+                            ->options(fn () => Cache::remember('kode_arsip_initial_40', 3600, fn () => KodeArsip::query()
+                                ->where('aktif', true)
+                                ->orderBy('kode')
+                                ->limit(40)
+                                ->get()
+                                ->mapWithKeys(fn ($k) => [$k->kode => "{$k->kode} — {$k->uraian}"])
+                                ->all()))
+                            ->getSearchResultsUsing(fn (string $search) => KodeArsip::query()
+                                ->where('aktif', true)
+                                ->where(fn ($q) => $q->where('kode', 'like', "%{$search}%")->orWhere('uraian', 'like', "%{$search}%"))
+                                ->limit(30)
+                                ->get()
+                                ->mapWithKeys(fn ($k) => [$k->kode => "{$k->kode} — {$k->uraian}"])
+                                ->all())
+                            ->getOptionLabelUsing(fn (?string $value) => $value
+                                ? (($k = KodeArsip::query()->where('kode', $value)->first()) ? "{$k->kode} — {$k->uraian}" : $value)
+                                : null)
+                            ->createOptionForm([
+                                TextInput::make('kode')->label('Kode Arsip')->placeholder('mis. VS.600')->required()->unique(KodeArsip::class, 'kode'),
+                                TextInput::make('uraian')->label('Uraian')->required(),
+                            ])
+                            ->createOptionUsing(function (array $data): string {
+                                $kode = strtoupper(trim($data['kode']));
+                                KodeArsip::query()->create([
+                                    'kode' => $kode,
+                                    'uraian' => trim($data['uraian']),
+                                    'kategori' => substr($kode, 0, 2),
+                                    'aktif' => true,
+                                ]);
+                                Cache::forget('kode_arsip_initial_40');
+
+                                return $kode;
+                            }),
+
+                        Placeholder::make('pratinjau_st_spd')
+                            ->label('Pratinjau Nomor Surat Tugas & SPD Berikutnya')
+                            ->content(function ($get) {
+                                $kode = $get('kode_arsip') ?? 'KP.650';
+                                $tgl = $get('tanggal_surat');
+                                $tahun = $tgl ? \Carbon\Carbon::parse($tgl)->year : (int) now()->year;
+                                $svc = app(PenomoranService::class);
+                                $st = $svc->pratinjauFormat('Surat Tugas', $kode, $tahun);
+                                $spd = $svc->pratinjauSpd($kode, $tahun);
+                                $nextUrut = ((int) (UrutanNomor::query()
+                                    ->where('jenis_urutan', 'SURAT_TUGAS')
+                                    ->where('tahun', $tahun)
+                                    ->value('nomor_terakhir') ?? 0)) + 1;
+
+                                return new HtmlString(
+                                    '<div class="p-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-slate-800 dark:border-slate-700 text-xs space-y-1">' .
+                                    '<div>No. Urut List: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">#' . e((string) $nextUrut) . '</span></div>' .
+                                    '<div>No. Surat Tugas: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">' . e($st) . '</span></div>' .
+                                    '<div>No. SPD (khusus Pegawai): <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">' . e($spd) . '</span></div>' .
+                                    '</div>'
+                                );
+                            }),
+                    ]),
+
+                    Textarea::make('menimbang')->label('Menimbang (Opsional)')->rows(2),
+                    Textarea::make('tugas')->label('Uraian Tugas')->required()->rows(3),
+
+                    Grid::make(3)->schema([
+                        TextInput::make('tujuan')->label('Tujuan / Lokasi')->required()->maxLength(500),
+                        TextInput::make('tempat_berangkat')->label('Tempat Keberangkatan')->default('BPS Kota Lubuklinggau')->required(),
+                        TextInput::make('tempat_kembali')->label('Tempat Kembali')->default('BPS Kota Lubuklinggau')->required(),
+                    ]),
+
+                    Grid::make(2)->schema([
+                        Select::make('angkutan')
+                            ->label('Angkutan')
+                            ->options([
+                                'Kendaraan Dinas' => 'Kendaraan Dinas',
+                                'Kendaraan Umum' => 'Kendaraan Umum',
+                                'Pesawat Udara' => 'Pesawat Udara',
+                                'Kereta Api' => 'Kereta Api',
+                            ])
+                            ->default('Kendaraan Umum'),
+                        TextInput::make('lembar_visum')->label('Lembar Visum Dibutuhkan (Opsional)'),
+                    ]),
+                ]),
+
+            Section::make('Daftar Pegawai / Mitra Statistik yang Ditugaskan')
+                ->columnSpanFull()
+                ->visibleOn('create')
+                ->description('Setiap orang akan tampil sebagai 1 baris tersendiri di tabel. Pilih "Pegawai" agar terbit SPD, atau "Mitra" jika tanpa SPD.')
+                ->schema([
+                    Repeater::make('peserta_list')
+                        ->label('Peserta')
+                        ->minItems(1)
+                        ->defaultItems(1)
+                        ->schema([
+                            Grid::make(['default' => 1, 'md' => 2])->schema([
+                                Select::make('tipe_peserta')
+                                    ->label('Status Peserta')
+                                    ->options([
+                                        'PEGAWAI' => 'Pegawai (Terbit SPD)',
+                                        'MITRA' => 'Mitra (Tanpa SPD)',
+                                    ])
+                                    ->default('PEGAWAI')
+                                    ->required()
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, $set) {
+                                        if ($state === 'MITRA') {
+                                            $set('user_id', null);
+                                            $set('nip', null);
+                                            $set('jabatan', 'Mitra Statistik');
+                                        }
+                                    }),
+
+                                Select::make('user_id')
+                                    ->label('Pilih Pegawai')
+                                    ->placeholder('Pilih pegawai...')
+                                    ->searchable()
+                                    ->live()
+                                    ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
+                                    ->required(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
+                                    ->options(fn () => User::query()->where('aktif', true)->orderBy('name')->pluck('name', 'id'))
+                                    ->afterStateUpdated(function ($state, $set) {
+                                        if ($state && ($u = User::find($state))) {
+                                            $set('nama_mitra', $u->name);
+                                            $set('nip', $u->nip);
+                                            $set('golongan', $u->golongan);
+                                            $set('jabatan', $u->jabatan);
+                                        }
+                                    }),
+                            ]),
+
+                            Grid::make(['default' => 1, 'md' => 3])->schema([
+                                TextInput::make('nama_mitra')->label('Nama Lengkap')->required()->maxLength(150),
+                                TextInput::make('nip')->label('NIP')->placeholder('Kosongkan jika Mitra')->extraAttributes(['class' => 'font-mono-nomor'])->maxLength(40),
+                                TextInput::make('jabatan')->label('Jabatan')->default('Statistisi')->maxLength(120),
+                            ]),
+                        ]),
+                ]),
+
+            // Form saat EDIT (edit 1 baris peserta & nomor SPD-nya)
+            Section::make('Edit Data Peserta & Nomor SPD')
+                ->columnSpanFull()
+                ->visibleOn('edit')
+                ->columns(3)
+                ->schema([
+                    TextInput::make('nama_mitra')->label('Nama Lengkap')->required()->maxLength(150),
+                    TextInput::make('nip')->label('NIP')->maxLength(40),
+                    TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
+                    TextInput::make('nomor_urut_spd')->label('No. Urut SPD')->numeric(),
+                    TextInput::make('nomor_spd')
+                        ->label('Nomor SPD')
+                        ->extraAttributes(['class' => 'font-mono-nomor'])
+                        ->maxLength(120)
+                        ->columnSpan(2),
+                ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['suratTugas.suratKeluar', 'user']))
+            ->defaultSort('id', 'desc')
+            ->persistFiltersInSession()
+            ->paginated([10, 25, 50])
+            ->defaultPaginationPageOption(10)
+            ->columns([
+                TextColumn::make('suratTugas.no_urut')
+                    ->label('No. Urut')
+                    ->sortable()
+                    ->formatStateUsing(fn ($state, SuratTugasPeserta $record) => $state ? (string) $state : (string) $record->surat_tugas_id)
+                    ->extraAttributes(['class' => 'font-mono-nomor font-semibold']),
+
+                TextColumn::make('suratTugas.suratKeluar.nomor_lengkap')
+                    ->label('No. Surat Tugas')
+                    ->searchable()
+                    ->copyable()
+                    ->placeholder('Tanpa Nomor (Mitra)')
+                    ->extraAttributes(['class' => 'font-mono-nomor font-medium']),
+
+                TextColumn::make('nama_lengkap')
+                    ->label('Nama')
+                    ->searchable(['nama_mitra'])
+                    ->weight('medium'),
+
+                TextColumn::make('nomor_spd')
+                    ->label('No. SPD')
+                    ->searchable()
+                    ->copyable()
+                    ->badge()
+                    ->color(fn ($state) => $state ? 'info' : 'gray')
+                    ->placeholder('Tanpa SPD (Mitra)')
+                    ->extraAttributes(['class' => 'font-mono-nomor']),
+
+                TextColumn::make('suratTugas.tanggal_surat')
+                    ->label('Tanggal')
+                    ->date('d M Y')
+                    ->getStateUsing(fn (SuratTugasPeserta $record) => $record->suratTugas?->suratKeluar?->tanggal_surat ?? $record->suratTugas?->tanggal_surat),
+
+                TextColumn::make('suratTugas.jenis')
+                    ->label('Jenis')
+                    ->badge()
+                    ->color('primary'),
+
+                TextColumn::make('suratTugas.tugas')
+                    ->label('Tugas')
+                    ->searchable()
+                    ->limit(40)
+                    ->wrap(),
+
+                TextColumn::make('suratTugas.tujuan')
+                    ->label('Tujuan')
+                    ->limit(28),
+            ])
+            ->filtersLayout(FiltersLayout::Modal)
+            ->filtersFormColumns(2)
+            ->filters([
+                SelectFilter::make('tahun')
+                    ->label('Tahun')
+                    ->options([
+                        2025 => '2025',
+                        2026 => '2026',
+                        2027 => '2027',
+                    ])
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $q, $tahun) => $q->whereHas('suratTugas', fn (Builder $st) => $st
+                            ->whereHas('suratKeluar', fn (Builder $sk) => $sk->where('tahun', (int) $tahun))
+                            ->orWhereYear('tanggal_surat', (int) $tahun))
+                    )),
+
+                SelectFilter::make('bulan')
+                    ->label('Bulan')
+                    ->options([
+                        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+                    ])
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $q, $bulan) => $q->whereHas('suratTugas', fn (Builder $st) => $st->whereMonth('tanggal_surat', (int) $bulan))
+                    )),
+
+                SelectFilter::make('jenis')
+                    ->label('Jenis Surat Tugas')
+                    ->options(SuratTugas::JENIS_LIST)
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $q, string $v) => $q->whereHas('suratTugas', fn (Builder $st) => $st->where('jenis', $v))
+                    )),
+
+                SelectFilter::make('sumber_anggaran')
+                    ->label('Sumber Anggaran')
+                    ->options(SuratTugas::SUMBER_ANGGARAN_LIST)
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $q, string $v) => $q->whereHas('suratTugas', fn (Builder $st) => $st->where('sumber_anggaran', $v))
+                    )),
+
+                SelectFilter::make('status_spd')
+                    ->label('Status SPD')
+                    ->options([
+                        'ADA' => 'Ada SPD (Pegawai)',
+                        'TANPA' => 'Tanpa SPD (Mitra)',
+                    ])
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        'ADA' => $query->whereNotNull('nomor_spd'),
+                        'TANPA' => $query->whereNull('nomor_spd'),
+                        default => $query,
+                    }),
+            ])
+            ->recordActions([
+                ViewAction::make()->label('Detail'),
+                EditAction::make()->label('Edit SPD'),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListSuratTugas::route('/'),
+            'create' => CreateSuratTugas::route('/buat'),
+            'view' => ViewSuratTugas::route('/{record}'),
+            'edit' => EditSuratTugas::route('/{record}/edit'),
+        ];
+    }
+}
