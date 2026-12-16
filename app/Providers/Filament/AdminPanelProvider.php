@@ -31,6 +31,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login(Login::class)
+            ->profile(isSimple: false)
             ->brandName('SIPADA — BPS Lubuklinggau')
             ->font('Inter', url: asset('fonts/filament/filament/inter/index.css'))
             ->spa()

@@ -38,6 +38,7 @@ test('halaman login dan panel Filament dapat diakses sesuai peran', function () 
     \Illuminate\Support\Facades\Auth::logout();
     $this->flushSession();
     $this->actingAs($pegawai);
+    $this->get('/admin/profile')->assertOk();
     $this->get('/admin/surat-keluars/ambil-nomor')->assertOk();
     $this->get('/admin/surat-masuks/catat')->assertOk();
     $this->get('/admin/surat-tugas/buat')->assertOk();
