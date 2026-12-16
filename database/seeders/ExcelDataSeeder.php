@@ -55,7 +55,7 @@ class ExcelDataSeeder extends Seeder
 
         $rows = $sheet->toArray(null, false, false, true);
         $batch = [];
-        $now = now();
+        $now = now()->toDateTimeString();
 
         foreach ($rows as $r) {
             $kategori = trim((string) ($r['A'] ?? ''));
@@ -76,7 +76,7 @@ class ExcelDataSeeder extends Seeder
             ];
         }
 
-        foreach (array_chunk(array_values($batch), 200) as $chunk) {
+        foreach (array_chunk(array_values($batch), 300) as $chunk) {
             KodeArsip::query()->upsert($chunk, ['kode'], ['uraian', 'kategori', 'aktif', 'updated_at']);
         }
     }
@@ -92,6 +92,9 @@ class ExcelDataSeeder extends Seeder
         $maxNoColA = 0;
         $maxB16740 = 0;
         $usedNomorLengkap = [];
+        $masukBatch = [];
+        $keluarBatch = [];
+        $now = now()->toDateTimeString();
 
         foreach ($rows as $idx => $r) {
             if ($idx <= 3) {
@@ -121,20 +124,21 @@ class ExcelDataSeeder extends Seeder
                 $pengirim = trim((string) ($r['E'] ?? ''));
                 $perihal = trim((string) ($r['F'] ?? ''));
 
-                SuratMasuk::query()->updateOrCreate(
-                    ['tahun' => 2026, 'no_agenda' => $agendaCounter],
-                    [
-                        'nomor_surat_pengirim' => trim((string) ($r['B'] ?? '')) ?: null,
-                        'tanggal_surat' => $tglDiterima->toDateString(),
-                        'tanggal_diterima' => $tglDiterima->toDateString(),
-                        'nama_penerima' => trim((string) ($r['D'] ?? '')) ?: null,
-                        'pengirim' => $pengirim !== '' ? $pengirim : null,
-                        'kategori' => $this->inferKategoriMasuk($pengirim, $perihal),
-                        'perihal' => $perihal !== '' ? $perihal : '-',
-                        'status' => SuratMasuk::STATUS_SELESAI,
-                        'pencatat_id' => $adminId,
-                    ]
-                );
+                $masukBatch[] = [
+                    'tahun' => 2026,
+                    'no_agenda' => $agendaCounter,
+                    'nomor_surat_pengirim' => trim((string) ($r['B'] ?? '')) ?: null,
+                    'tanggal_surat' => $tglDiterima->toDateString(),
+                    'tanggal_diterima' => $tglDiterima->toDateString(),
+                    'nama_penerima' => trim((string) ($r['D'] ?? '')) ?: null,
+                    'pengirim' => $pengirim !== '' ? $pengirim : null,
+                    'kategori' => $this->inferKategoriMasuk($pengirim, $perihal),
+                    'perihal' => $perihal !== '' ? $perihal : '-',
+                    'status' => SuratMasuk::STATUS_SELESAI,
+                    'pencatat_id' => $adminId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
 
             if ($hasKeluar) {
@@ -173,25 +177,32 @@ class ExcelDataSeeder extends Seeder
                 }
                 $usedNomorLengkap[$nomorLengkap] = true;
 
-                SuratKeluar::query()->updateOrCreate(
-                    ['nomor_lengkap' => $nomorLengkap],
-                    [
-                        'jenis' => $this->inferJenisKeluar($perihal),
-                        'jenis_urutan' => 'SURAT_BERSAMA',
-                        'tahun' => 2026,
-                        'nomor_urut' => $nomorUrut,
-                        'tanggal_surat' => $tglSurat->toDateString(),
-                        'alamat_tujuan' => $alamat !== '' ? $alamat : null,
-                        'perihal' => $perihal !== '' ? $perihal : '-',
-                        'kode_arsip' => $kodeArsip !== '' ? $kodeArsip : null,
-                        'tanggal_kegiatan' => $tglKegiatan !== '' ? $tglKegiatan : null,
-                        'penyusun_id' => $pegawaiId,
-                        'penyusun_nama' => $penyusun !== '' ? $penyusun : null,
-                        'status' => $isVoid ? SuratKeluar::STATUS_VOID : SuratKeluar::STATUS_TERKIRIM,
-                        'alasan_void' => $isVoid ? 'Surat batal (impor Excel 2026)' : null,
-                    ]
-                );
+                $keluarBatch[] = [
+                    'jenis' => $this->inferJenisKeluar($perihal),
+                    'jenis_urutan' => 'SURAT_BERSAMA',
+                    'tahun' => 2026,
+                    'nomor_urut' => $nomorUrut,
+                    'nomor_lengkap' => $nomorLengkap,
+                    'tanggal_surat' => $tglSurat->toDateString(),
+                    'alamat_tujuan' => $alamat !== '' ? $alamat : null,
+                    'perihal' => $perihal !== '' ? $perihal : '-',
+                    'kode_arsip' => $kodeArsip !== '' ? $kodeArsip : null,
+                    'tanggal_kegiatan' => $tglKegiatan !== '' ? $tglKegiatan : null,
+                    'penyusun_id' => $pegawaiId,
+                    'penyusun_nama' => $penyusun !== '' ? $penyusun : null,
+                    'status' => $isVoid ? SuratKeluar::STATUS_VOID : SuratKeluar::STATUS_TERKIRIM,
+                    'alasan_void' => $isVoid ? 'Surat batal (impor Excel 2026)' : null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+        }
+
+        foreach (array_chunk($masukBatch, 300) as $chunk) {
+            SuratMasuk::query()->insert($chunk);
+        }
+        foreach (array_chunk($keluarBatch, 300) as $chunk) {
+            SuratKeluar::query()->insert($chunk);
         }
 
         $maxBersama = max($maxNoColA, $maxB16740, $agendaCounter);
@@ -213,73 +224,82 @@ class ExcelDataSeeder extends Seeder
         $usedSpd = [];
         $usedStNomor = [];
         $seq = 0;
+        $now = now()->toDateTimeString();
 
-        DB::transaction(function () use ($rows, $pegawaiId, &$maxSpd, &$maxNoUrut, &$usedSpd, &$usedStNomor, &$seq) {
-            foreach ($rows as $idx => $r) {
-                if ($idx < 10) {
-                    continue;
+        $skBatch = [];
+        $parsedItems = [];
+
+        foreach ($rows as $idx => $r) {
+            if ($idx < 10) {
+                continue;
+            }
+
+            $nama = trim((string) ($r['E'] ?? ''));
+            $tugas = trim((string) ($r['J'] ?? ''));
+            if ($nama === '' && $tugas === '') {
+                continue;
+            }
+
+            $seq++;
+            $noColA = trim((string) ($r['A'] ?? ''));
+            $noUrut = is_numeric($noColA) ? (int) $noColA : $seq;
+            $maxNoUrut = max($maxNoUrut, $noUrut);
+
+            $tglSurat = $this->parseDate($r['Q'] ?? null) ?? $this->parseDate($r['O'] ?? null) ?? Carbon::create(2026, 1, 2);
+            $tujuan = trim((string) ($r['K'] ?? ''));
+            $mak = trim((string) ($r['D'] ?? ''));
+            $kodeArsip = strtoupper(str_replace(' ', '', trim((string) ($r['T'] ?? '')))) ?: 'KP.650';
+
+            $rawSpd = trim((string) ($r['S'] ?? ''));
+            $spdClean = ($rawSpd !== '' && $rawSpd !== '-') ? preg_replace('/\s+/', '', $rawSpd) : null;
+            $urutSpd = null;
+            if ($spdClean !== null && preg_match('/^(\d+)\/16740\/SPD/i', $spdClean, $m)) {
+                $urutSpd = (int) $m[1];
+                if ($urutSpd < 10000) {
+                    $maxSpd = max($maxSpd, $urutSpd);
                 }
+            }
 
-                $nama = trim((string) ($r['E'] ?? ''));
-                $tugas = trim((string) ($r['J'] ?? ''));
-                if ($nama === '' && $tugas === '') {
-                    continue;
+            if ($spdClean !== null) {
+                if (isset($usedSpd[$spdClean])) {
+                    $spdClean .= " (Dup R{$idx})";
                 }
+                $usedSpd[$spdClean] = true;
+            }
 
-                $seq++;
-                $noColA = trim((string) ($r['A'] ?? ''));
-                $noUrut = is_numeric($noColA) ? (int) $noColA : $seq;
-                $maxNoUrut = max($maxNoUrut, $noUrut);
-
-                $tglSurat = $this->parseDate($r['Q'] ?? null) ?? $this->parseDate($r['O'] ?? null) ?? Carbon::create(2026, 1, 2);
-                $tujuan = trim((string) ($r['K'] ?? ''));
-                $mak = trim((string) ($r['D'] ?? ''));
-                $kodeArsip = strtoupper(str_replace(' ', '', trim((string) ($r['T'] ?? '')))) ?: 'KP.650';
-
-                $rawSpd = trim((string) ($r['S'] ?? ''));
-                $spdClean = ($rawSpd !== '' && $rawSpd !== '-') ? preg_replace('/\s+/', '', $rawSpd) : null;
-                $urutSpd = null;
-                if ($spdClean !== null && preg_match('/^(\d+)\/16740\/SPD/i', $spdClean, $m)) {
-                    $urutSpd = (int) $m[1];
-                    if ($urutSpd < 10000) {
-                        $maxSpd = max($maxSpd, $urutSpd);
-                    }
+            $nomorSt = null;
+            if ($spdClean !== null) {
+                $nomorSt = sprintf('ST-%04d/16740/%s/2026', $noUrut, $kodeArsip);
+                if (isset($usedStNomor[$nomorSt])) {
+                    $nomorSt .= " (Dup R{$idx})";
                 }
+                $usedStNomor[$nomorSt] = true;
 
-                if ($spdClean !== null) {
-                    if (isset($usedSpd[$spdClean])) {
-                        $spdClean .= " (Dup R{$idx})";
-                    }
-                    $usedSpd[$spdClean] = true;
-                }
+                $skBatch[] = [
+                    'jenis' => 'Surat Tugas',
+                    'jenis_urutan' => 'SURAT_TUGAS',
+                    'tahun' => 2026,
+                    'nomor_urut' => $noUrut,
+                    'nomor_lengkap' => $nomorSt,
+                    'tanggal_surat' => $tglSurat->toDateString(),
+                    'alamat_tujuan' => $tujuan !== '' ? $tujuan : null,
+                    'perihal' => $tugas !== '' ? $tugas : '-',
+                    'kode_arsip' => $kodeArsip,
+                    'penyusun_id' => $pegawaiId,
+                    'status' => SuratKeluar::STATUS_TERKIRIM,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
 
-                $suratKeluarId = null;
-                if ($spdClean !== null) {
-                    $nomorSt = sprintf('ST-%04d/16740/%s/2026', $noUrut, $kodeArsip);
-                    if (isset($usedStNomor[$nomorSt]) || SuratKeluar::query()->where('nomor_lengkap', $nomorSt)->exists()) {
-                        $nomorSt .= " (Dup R{$idx})";
-                    }
-                    $usedStNomor[$nomorSt] = true;
+            $nip = trim((string) ($r['F'] ?? ''));
+            $gol = trim((string) ($r['G'] ?? ''));
+            $jabatan = trim((string) ($r['H'] ?? ''));
 
-                    $sk = SuratKeluar::query()->create([
-                        'jenis' => 'Surat Tugas',
-                        'jenis_urutan' => 'SURAT_TUGAS',
-                        'tahun' => 2026,
-                        'nomor_urut' => $noUrut,
-                        'nomor_lengkap' => $nomorSt,
-                        'tanggal_surat' => $tglSurat->toDateString(),
-                        'alamat_tujuan' => $tujuan !== '' ? $tujuan : null,
-                        'perihal' => $tugas !== '' ? $tugas : '-',
-                        'kode_arsip' => $kodeArsip,
-                        'penyusun_id' => $pegawaiId,
-                        'status' => SuratKeluar::STATUS_TERKIRIM,
-                    ]);
-                    $suratKeluarId = $sk->id;
-                }
-
-                $suratTugas = SuratTugas::query()->create([
+            $parsedItems[] = [
+                'nomor_st' => $nomorSt,
+                'st' => [
                     'no_urut' => $noUrut,
-                    'surat_keluar_id' => $suratKeluarId,
                     'tanggal_surat' => $tglSurat->toDateString(),
                     'jenis' => trim((string) ($r['B'] ?? '')) ?: 'Lainnya (Tidak Dibayar)',
                     'sumber_anggaran' => trim((string) ($r['C'] ?? '')) ?: 'DIPA',
@@ -293,14 +313,10 @@ class ExcelDataSeeder extends Seeder
                     'tanggal_mulai' => $this->parseDate($r['O'] ?? null)?->toDateString(),
                     'tanggal_selesai' => $this->parseDate($r['P'] ?? null)?->toDateString(),
                     'lembar_visum' => trim((string) ($r['R'] ?? '')) ?: null,
-                ]);
-
-                $nip = trim((string) ($r['F'] ?? ''));
-                $gol = trim((string) ($r['G'] ?? ''));
-                $jabatan = trim((string) ($r['H'] ?? ''));
-
-                SuratTugasPeserta::query()->create([
-                    'surat_tugas_id' => $suratTugas->id,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ],
+                'peserta' => [
                     'user_id' => null,
                     'nama_mitra' => $nama !== '' ? $nama : '-',
                     'nip' => ($nip !== '' && $nip !== '-') ? $nip : null,
@@ -308,7 +324,43 @@ class ExcelDataSeeder extends Seeder
                     'jabatan' => ($jabatan !== '' && $jabatan !== '-') ? $jabatan : null,
                     'nomor_spd' => $spdClean,
                     'nomor_urut_spd' => $urutSpd,
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ],
+            ];
+        }
+
+        DB::transaction(function () use ($skBatch, $parsedItems) {
+            foreach (array_chunk($skBatch, 300) as $chunk) {
+                SuratKeluar::query()->insert($chunk);
+            }
+
+            $skMap = SuratKeluar::query()
+                ->where('jenis_urutan', 'SURAT_TUGAS')
+                ->pluck('id', 'nomor_lengkap')
+                ->all();
+
+            $stBatch = [];
+            foreach ($parsedItems as $item) {
+                $stRow = $item['st'];
+                $stRow['surat_keluar_id'] = $item['nomor_st'] ? ($skMap[$item['nomor_st']] ?? null) : null;
+                $stBatch[] = $stRow;
+            }
+
+            foreach (array_chunk($stBatch, 300) as $chunk) {
+                SuratTugas::query()->insert($chunk);
+            }
+
+            $stIds = SuratTugas::query()->orderBy('id')->pluck('id')->all();
+            $pesertaBatch = [];
+            foreach ($parsedItems as $i => $item) {
+                $pRow = $item['peserta'];
+                $pRow['surat_tugas_id'] = $stIds[$i];
+                $pesertaBatch[] = $pRow;
+            }
+
+            foreach (array_chunk($pesertaBatch, 300) as $chunk) {
+                SuratTugasPeserta::query()->insert($chunk);
             }
         });
 
