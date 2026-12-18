@@ -228,6 +228,7 @@
         }
         .ttd-box {
             width: 250px;
+            text-align: center;
         }
         .ttd-space {
             height: 82px;

@@ -109,8 +109,8 @@ class SuratKeluarDocxService
         $ttdRow = $ttdTable->addRow();
         $ttdRow->addCell(5300);
         $ttdCell = $ttdRow->addCell(4300);
-        $ttdCell->addText($surat->penandatangan_jabatan ?: 'Kepala BPS Kota Lubuk Linggau', ['size' => 11], ['spaceAfter' => 1150]);
-        $ttdCell->addText($surat->penandatangan_nama ?: 'Uray Naviandi', ['bold' => true, 'size' => 11], ['spaceAfter' => 0]);
+        $ttdCell->addText($surat->penandatangan_jabatan ?: 'Kepala BPS Kota Lubuk Linggau', ['size' => 11], ['alignment' => Jc::CENTER, 'spaceAfter' => 1150]);
+        $ttdCell->addText($surat->penandatangan_nama ?: 'Uray Naviandi', ['bold' => true, 'size' => 11], ['alignment' => Jc::CENTER, 'spaceAfter' => 0]);
 
         // 7. Tembusan
         $tembusanLines = array_values(array_filter(

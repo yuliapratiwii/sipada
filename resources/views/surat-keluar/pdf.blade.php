@@ -105,6 +105,10 @@
             border-collapse: collapse;
             margin-bottom: 18px;
             page-break-inside: avoid;
+            text-align: center;
+        }
+        .ttd-table td {
+            text-align: center;
         }
         .ttd-space {
             height: 82px;
