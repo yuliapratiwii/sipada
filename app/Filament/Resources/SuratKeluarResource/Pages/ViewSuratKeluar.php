@@ -140,7 +140,7 @@ class ViewSuratKeluar extends ViewRecord
                         ->label('')
                         ->state(fn ($record) => new HtmlString(
                             '<iframe src="' . e(route('surat-keluar.cetak', ['suratKeluar' => $record, 'embed' => 1])) . '" ' .
-                            'style="width:100%; height:920px; border:1px solid #E5E7EB; border-radius:8px; background:#fff;"></iframe>'
+                            'style="width:100%; height:920px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
                         )),
                 ]),
 

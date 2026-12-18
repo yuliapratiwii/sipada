@@ -15,7 +15,7 @@
         body {
             margin: 0;
             padding: 0;
-            background: #F1F5F9;
+            background: #525659;
             font-family: 'Times New Roman', Times, serif;
             color: #111827;
             font-size: 11.5pt;
@@ -24,52 +24,129 @@
         .toolbar {
             position: sticky;
             top: 0;
-            z-index: 20;
-            background: #0B4F8A;
-            color: #FFFFFF;
-            padding: 10px 24px;
+            z-index: 30;
+            background: #323639;
+            color: #F1F5F9;
+            height: 48px;
+            padding: 0 18px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            font-family: system-ui, -apple-system, sans-serif;
-            font-size: 14px;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-size: 13px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+        }
+        .toolbar-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .badge-a4 {
+            background: rgba(255, 255, 255, 0.14);
+            color: #E2E8F0;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 4px;
+            letter-spacing: 0.3px;
+        }
+        .toolbar-zoom {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 3px 6px;
+            border-radius: 6px;
+        }
+        .zoom-btn {
+            background: transparent;
+            color: #E2E8F0;
+            border: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .zoom-btn:hover {
+            background: rgba(255, 255, 255, 0.14);
+        }
+        .zoom-label {
+            min-width: 48px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: #F8FAFC;
+            cursor: pointer;
+            background: transparent;
+            border: none;
+            padding: 3px 6px;
+            border-radius: 4px;
+        }
+        .zoom-label:hover {
+            background: rgba(255, 255, 255, 0.12);
         }
         .toolbar-actions {
             display: flex;
+            align-items: center;
             gap: 8px;
+            flex-shrink: 0;
         }
         .btn {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 8px 14px;
-            border-radius: 6px;
+            padding: 6px 12px;
+            border-radius: 5px;
             font-weight: 600;
-            font-size: 13px;
+            font-size: 12.5px;
             text-decoration: none;
             cursor: pointer;
             border: none;
+            transition: background 0.15s ease;
         }
         .btn-white {
-            background: #FFFFFF;
-            color: #0B4F8A;
+            background: #2563EB;
+            color: #FFFFFF;
+        }
+        .btn-white:hover {
+            background: #1D4ED8;
         }
         .btn-outline {
-            background: rgba(255, 255, 255, 0.14);
-            color: #FFFFFF;
-            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.12);
+            color: #F8FAFC;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+        }
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.22);
+        }
+        .pdf-viewport {
+            padding: 24px 16px 36px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: calc(100vh - 48px);
         }
         .sheet {
             width: 210mm;
             min-height: 297mm;
-            margin: 20px auto;
+            margin: 0 auto;
             background: #FFFFFF;
             padding: 16mm 20mm;
-            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            flex-shrink: 0;
         }
         .kop {
             display: flex;
@@ -170,45 +247,53 @@
             width: auto;
         }
         @media print {
-            body {
-                background: #FFFFFF;
+            html, body {
+                background: #FFFFFF !important;
             }
             .toolbar {
                 display: none !important;
             }
-            .sheet {
-                width: auto;
-                min-height: 265mm;
-                margin: 0;
-                padding: 0;
-                box-shadow: none;
+            .pdf-viewport {
+                padding: 0 !important;
+                background: #FFFFFF !important;
+                display: block !important;
+                min-height: auto !important;
             }
-        }
-        body.embed-mode {
-            background: #FFFFFF;
-        }
-        body.embed-mode .sheet {
-            width: 100%;
-            min-height: auto;
-            margin: 0;
-            padding: 12mm 14mm;
-            box-shadow: none;
+            .sheet {
+                zoom: 1 !important;
+                width: auto !important;
+                min-height: 265mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+            }
         }
     </style>
 </head>
-<body class="{{ (request()->boolean('embed') || ($isPreview ?? false)) ? 'embed-mode' : '' }}">
-    @if (!request()->boolean('embed') && !($isPreview ?? false) && $surat->exists)
+<body>
     <div class="toolbar">
-        <div>Pratinjau Dokumen: <strong>{{ $surat->nomor_lengkap }}</strong></div>
+        <div class="toolbar-title">
+            <span class="badge-a4">A4</span>
+            <strong>{{ $surat->nomor_lengkap }}</strong>
+        </div>
+        <div class="toolbar-zoom">
+            <button type="button" class="zoom-btn" onclick="sipadaZoom(-0.1)" title="Perkecil">−</button>
+            <button type="button" class="zoom-label" id="sipada-zoom-label" onclick="sipadaFitWidth()" title="Sesuaikan lebar">Fit</button>
+            <button type="button" class="zoom-btn" onclick="sipadaZoom(0.1)" title="Perbesar">+</button>
+        </div>
         <div class="toolbar-actions">
-            <button type="button" class="btn btn-white" onclick="window.print()">Cetak / Simpan PDF</button>
-            <a href="{{ route('surat-keluar.docx', $surat) }}" class="btn btn-outline">Unduh Word (.docx)</a>
-            <a href="{{ url('/admin/surat-keluars/' . $surat->id) }}" class="btn btn-outline">Kembali</a>
+            <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print / Simpan PDF</button>
+            @if ($surat->exists)
+                <a href="{{ route('surat-keluar.docx', $surat) }}" class="btn btn-outline">Unduh Word (.docx)</a>
+            @endif
+            @if (!request()->boolean('embed') && !($isPreview ?? false) && $surat->exists)
+                <a href="{{ url('/admin/surat-keluars/' . $surat->id) }}" class="btn btn-outline">Kembali</a>
+            @endif
         </div>
     </div>
-    @endif
 
-    <div class="sheet">
+    <div class="pdf-viewport" id="sipada-pdf-viewport">
+    <div class="sheet" id="sipada-a4-sheet">
         <div>
             <div class="kop">
                 @if (file_exists(public_path('images/logo-bps.png')))
@@ -305,6 +390,65 @@
             </div>
         @endif
     </div>
+    </div>
+    <script>
+        (function () {
+            var currentZoom = 1;
+            var isManualZoom = false;
+
+            function applyZoom(z) {
+                var sheet = document.getElementById('sipada-a4-sheet');
+                var label = document.getElementById('sipada-zoom-label');
+                if (!sheet) return;
+                currentZoom = Math.max(0.45, Math.min(1.5, z));
+                sheet.style.zoom = String(currentZoom);
+                if (label) {
+                    label.textContent = Math.round(currentZoom * 100) + '%';
+                }
+            }
+
+            window.sipadaFitWidth = function () {
+                isManualZoom = false;
+                var viewport = document.getElementById('sipada-pdf-viewport');
+                if (!viewport) return;
+                var available = viewport.clientWidth - 40;
+                var a4Px = 794; // 210mm at 96dpi
+                if (available > 0 && available < a4Px) {
+                    applyZoom(available / a4Px);
+                } else {
+                    applyZoom(1);
+                }
+            };
+
+            window.sipadaZoom = function (delta) {
+                isManualZoom = true;
+                applyZoom(currentZoom + delta);
+            };
+
+            window.sipadaPrint = function () {
+                if (window.self !== window.top) {
+                    var w = window.open('', '_blank');
+                    if (w) {
+                        var html = document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/gi, '');
+                        w.document.open();
+                        w.document.write('<!DOCTYPE html>' + html);
+                        w.document.close();
+                        w.focus();
+                        setTimeout(function () { w.print(); }, 350);
+                        return;
+                    }
+                }
+                window.print();
+            };
+
+            window.addEventListener('load', window.sipadaFitWidth);
+            window.addEventListener('resize', function () {
+                if (!isManualZoom) {
+                    window.sipadaFitWidth();
+                }
+            });
+        })();
+    </script>
     @if (request()->boolean('print'))
         <script>
             window.addEventListener('load', function () {

@@ -11,6 +11,7 @@ use App\Models\KodeArsip;
 use App\Models\SuratKeluar;
 use App\Models\User;
 use App\Services\PenomoranService;
+use App\Services\SuratKeluarDocxService;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -22,6 +23,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -224,59 +226,64 @@ class SuratKeluarResource extends Resource
                                     ->default("Walikota Lubuk Linggau\nKepala BPS Provinsi Sumatera Selatan (sebagai laporan)")
                                     ->rows(2)
                                     ->columnSpan(2),
+
+                                Actions::make([
+                                    Action::make('preview_surat_modal')
+                                        ->label('Pratinjau Surat (A4)')
+                                        ->icon(Heroicon::OutlinedEye)
+                                        ->color('primary')
+                                        ->modalHeading('Pratinjau Dokumen Surat (A4)')
+                                        ->modalWidth(Width::FiveExtraLarge)
+                                        ->modalSubmitAction(false)
+                                        ->modalCancelActionLabel('Tutup')
+                                        ->extraModalFooterActions([
+                                            Action::make('download_word_from_modal')
+                                                ->label('Download Word (.docx)')
+                                                ->icon(Heroicon::OutlinedDocumentArrowDown)
+                                                ->color('info')
+                                                ->action(function ($get) {
+                                                    $surat = static::buildPreviewSurat($get);
+                                                    $path = app(SuratKeluarDocxService::class)->generate($surat);
+                                                    $filename = str_replace(['/', '\\', ' '], '-', $surat->nomor_lengkap) . '.docx';
+
+                                                    return response()->download($path, $filename)->deleteFileAfterSend(true);
+                                                }),
+                                            Action::make('print_modal_preview')
+                                                ->label('Print / Simpan PDF')
+                                                ->icon(Heroicon::OutlinedPrinter)
+                                                ->color('primary')
+                                                ->extraAttributes([
+                                                    'type' => 'button',
+                                                    'x-on:click.prevent' => "const f = document.getElementById('sipada-live-preview-frame'); if (f) { const w = window.open('', '_blank'); if (w) { const raw = f.getAttribute('srcdoc') || ''; w.document.open(); w.document.write(raw.replace(/<script[\\s\\S]*?<\\/script>/gi, '')); w.document.close(); w.focus(); setTimeout(() => w.print(), 350); } }",
+                                                ]),
+                                        ])
+                                        ->modalContent(function ($get) {
+                                            $surat = static::buildPreviewSurat($get);
+                                            $html = view('surat-keluar.cetak', ['surat' => $surat, 'isPreview' => true])->render();
+
+                                            return new HtmlString(
+                                                '<iframe id="sipada-live-preview-frame" srcdoc="' . e($html) . '" ' .
+                                                'style="width:100%; height:78vh; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                                            );
+                                        }),
+
+                                    Action::make('download_word_draft')
+                                        ->label('Download Word (.docx)')
+                                        ->icon(Heroicon::OutlinedDocumentArrowDown)
+                                        ->color('info')
+                                        ->action(function ($get) {
+                                            $surat = static::buildPreviewSurat($get);
+                                            $path = app(SuratKeluarDocxService::class)->generate($surat);
+                                            $filename = str_replace(['/', '\\', ' '], '-', $surat->nomor_lengkap) . '.docx';
+
+                                            return response()->download($path, $filename)->deleteFileAfterSend(true);
+                                        }),
+                                ])->columnSpan(2),
                             ]),
                     ]),
 
                 Section::make('Pratinjau Nomor Surat')
                     ->columnSpan(['lg' => 1])
-                    ->headerActions([
-                        Action::make('preview_surat_modal')
-                            ->label('Pratinjau Surat')
-                            ->icon(Heroicon::OutlinedEye)
-                            ->color('primary')
-                            ->visible(fn ($get) => (bool) $get('buat_dokumen'))
-                            ->modalHeading('Pratinjau Dokumen Surat (A4)')
-                            ->modalWidth(Width::FiveExtraLarge)
-                            ->modalSubmitAction(false)
-                            ->modalCancelActionLabel('Tutup')
-                            ->extraModalFooterActions([
-                                Action::make('print_modal_preview')
-                                    ->label('Print / Cetak')
-                                    ->icon(Heroicon::OutlinedPrinter)
-                                    ->color('primary')
-                                    ->extraAttributes([
-                                        'x-on:click' => "const f = document.getElementById('sipada-live-preview-frame'); if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); }",
-                                    ]),
-                            ])
-                            ->modalContent(function ($get) {
-                                $jenis = $get('jenis') ?? 'Surat Undangan';
-                                $kode = $get('kode_arsip') ?? 'KODE';
-                                $tgl = $get('tanggal_surat') ? \Carbon\Carbon::parse($get('tanggal_surat')) : now();
-                                $nomor = app(PenomoranService::class)->pratinjauFormat($jenis, $kode, $tgl->year);
-
-                                $surat = new SuratKeluar([
-                                    'jenis' => $jenis,
-                                    'nomor_lengkap' => $nomor,
-                                    'tanggal_surat' => $tgl,
-                                    'sifat' => $get('sifat') ?: 'Biasa',
-                                    'lampiran' => $get('lampiran') ?: '-',
-                                    'perihal' => $get('perihal') ?: '-',
-                                    'alamat_tujuan' => $get('alamat_tujuan') ?: '-',
-                                    'tempat_tujuan' => $get('tempat_tujuan') ?: 'di tempat',
-                                    'isi_surat' => $get('isi_surat') ?: SuratKeluar::defaultIsiUntukJenis($jenis),
-                                    'penandatangan_jabatan' => $get('penandatangan_jabatan') ?: 'Kepala,',
-                                    'penandatangan_nama' => $get('penandatangan_nama') ?: 'Uray Naviandi',
-                                    'tembusan' => $get('tembusan'),
-                                ]);
-
-                                $html = view('surat-keluar.cetak', ['surat' => $surat, 'isPreview' => true])->render();
-
-                                return new HtmlString(
-                                    '<iframe id="sipada-live-preview-frame" srcdoc="' . e($html) . '" ' .
-                                    'style="width:100%; height:75vh; border:1px solid #E5E7EB; border-radius:8px; background:#F1F5F9;"></iframe>'
-                                );
-                            }),
-                    ])
                     ->schema([
                         Placeholder::make('pratinjau_nomor')
                             ->label('Format Nomor yang Akan Diterbitkan')
@@ -440,6 +447,29 @@ class SuratKeluarResource extends Resource
                         Notification::make()->title('Nomor surat telah di-VOID')->warning()->send();
                     }),
             ]);
+    }
+
+    public static function buildPreviewSurat(callable $get): SuratKeluar
+    {
+        $jenis = $get('jenis') ?? 'Surat Undangan';
+        $kode = $get('kode_arsip') ?? 'KODE';
+        $tgl = $get('tanggal_surat') ? \Carbon\Carbon::parse($get('tanggal_surat')) : now();
+        $nomor = app(PenomoranService::class)->pratinjauFormat($jenis, $kode, $tgl->year);
+
+        return new SuratKeluar([
+            'jenis' => $jenis,
+            'nomor_lengkap' => $nomor,
+            'tanggal_surat' => $tgl,
+            'sifat' => $get('sifat') ?: 'Biasa',
+            'lampiran' => $get('lampiran') ?: '-',
+            'perihal' => $get('perihal') ?: '-',
+            'alamat_tujuan' => $get('alamat_tujuan') ?: '-',
+            'tempat_tujuan' => $get('tempat_tujuan') ?: 'di tempat',
+            'isi_surat' => $get('isi_surat') ?: SuratKeluar::defaultIsiUntukJenis($jenis),
+            'penandatangan_jabatan' => $get('penandatangan_jabatan') ?: 'Kepala,',
+            'penandatangan_nama' => $get('penandatangan_nama') ?: 'Uray Naviandi',
+            'tembusan' => $get('tembusan'),
+        ]);
     }
 
     public static function getPages(): array
