@@ -35,7 +35,7 @@ class ViewSuratKeluar extends ViewRecord
                 ->icon(Heroicon::OutlinedDocumentText)
                 ->color('gray')
                 ->visible(fn () => filled($this->record->isi_surat))
-                ->url(fn () => route('surat-keluar.cetak', $this->record), true),
+                ->url(fn () => route('surat-keluar.pdf', $this->record), true),
 
             Action::make('unduh_docx')
                 ->label('Download as Word')
@@ -128,7 +128,7 @@ class ViewSuratKeluar extends ViewRecord
                         ->label('Download as PDF')
                         ->icon(Heroicon::OutlinedDocumentText)
                         ->color('gray')
-                        ->url(fn ($record) => route('surat-keluar.cetak', $record), true),
+                        ->url(fn ($record) => route('surat-keluar.pdf', $record), true),
                     Action::make('word_preview_section')
                         ->label('Download as Word')
                         ->icon(Heroicon::OutlinedDocumentArrowDown)

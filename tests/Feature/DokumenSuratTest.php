@@ -45,6 +45,11 @@ test('cetak HTML/PDF dan unduh Word docx surat keluar menghasilkan dokumen lengk
     $docx->assertOk();
     $docx->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     expect(substr($docx->baseResponse->getFile()->getContent(), 0, 2))->toBe('PK');
+
+    $pdf = $this->get(route('surat-keluar.pdf', $surat));
+    $pdf->assertOk();
+    $pdf->assertHeader('content-type', 'application/pdf');
+    expect(substr((string) $pdf->getContent(), 0, 4))->toBe('%PDF');
 });
 
 test('pratinjau surat keluar yang belum disimpan tidak melempar UrlGenerationException', function () {

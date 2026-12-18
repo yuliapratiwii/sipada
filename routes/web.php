@@ -11,6 +11,8 @@ Route::get('/', function () {
 Route::middleware('auth')->group(function () {
     Route::get('/surat-keluar/{suratKeluar}/cetak', [SuratKeluarDokumenController::class, 'cetak'])
         ->name('surat-keluar.cetak');
+    Route::get('/surat-keluar/{suratKeluar}/pdf', [SuratKeluarDokumenController::class, 'pdf'])
+        ->name('surat-keluar.pdf');
     Route::get('/surat-keluar/{suratKeluar}/docx', [SuratKeluarDokumenController::class, 'docx'])
         ->name('surat-keluar.docx');
 

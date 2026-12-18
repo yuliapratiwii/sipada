@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SuratKeluar;
 use App\Services\SuratKeluarDocxService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -15,6 +16,15 @@ class SuratKeluarDokumenController extends Controller
         return view('surat-keluar.cetak', [
             'surat' => $suratKeluar,
         ]);
+    }
+
+    public function pdf(SuratKeluar $suratKeluar): Response
+    {
+        $safeNomor = preg_replace('/[^A-Za-z0-9._-]+/', '_', $suratKeluar->nomor_lengkap);
+
+        return Pdf::loadView('surat-keluar.pdf', [
+            'surat' => $suratKeluar,
+        ])->setPaper('a4')->download("Surat_{$safeNomor}.pdf");
     }
 
     public function docx(SuratKeluar $suratKeluar, SuratKeluarDocxService $service): BinaryFileResponse

@@ -12,6 +12,7 @@ use App\Models\SuratKeluar;
 use App\Models\User;
 use App\Services\PenomoranService;
 use App\Services\SuratKeluarDocxService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -240,6 +241,19 @@ class SuratKeluarResource extends Resource
                                         ->modalSubmitAction(false)
                                         ->modalCancelActionLabel('Tutup')
                                         ->extraModalFooterActions([
+                                            Action::make('download_pdf_from_modal')
+                                                ->label('Download PDF')
+                                                ->icon(Heroicon::OutlinedDocumentText)
+                                                ->color('gray')
+                                                ->action(function ($get) {
+                                                    $surat = static::buildPreviewSurat($get);
+                                                    $pdfBytes = Pdf::loadView('surat-keluar.pdf', ['surat' => $surat])->setPaper('a4')->output();
+                                                    $filename = 'Surat_' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $surat->nomor_lengkap) . '.pdf';
+
+                                                    return response()->streamDownload(fn () => print($pdfBytes), $filename, [
+                                                        'Content-Type' => 'application/pdf',
+                                                    ]);
+                                                }),
                                             Action::make('download_word_from_modal')
                                                 ->label('Download Word (.docx)')
                                                 ->icon(Heroicon::OutlinedDocumentArrowDown)
@@ -247,12 +261,12 @@ class SuratKeluarResource extends Resource
                                                 ->action(function ($get) {
                                                     $surat = static::buildPreviewSurat($get);
                                                     $path = app(SuratKeluarDocxService::class)->generate($surat);
-                                                    $filename = str_replace(['/', '\\', ' '], '-', $surat->nomor_lengkap) . '.docx';
+                                                    $filename = 'Surat_' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $surat->nomor_lengkap) . '.docx';
 
                                                     return response()->download($path, $filename)->deleteFileAfterSend(true);
                                                 }),
                                             Action::make('print_modal_preview')
-                                                ->label('Print / Simpan PDF')
+                                                ->label('Print')
                                                 ->icon(Heroicon::OutlinedPrinter)
                                                 ->color('primary')
                                                 ->extraAttributes([
@@ -270,6 +284,20 @@ class SuratKeluarResource extends Resource
                                             );
                                         }),
 
+                                    Action::make('download_pdf_draft')
+                                        ->label('Download PDF')
+                                        ->icon(Heroicon::OutlinedDocumentText)
+                                        ->color('gray')
+                                        ->action(function ($get) {
+                                            $surat = static::buildPreviewSurat($get);
+                                            $pdfBytes = Pdf::loadView('surat-keluar.pdf', ['surat' => $surat])->setPaper('a4')->output();
+                                            $filename = 'Surat_' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $surat->nomor_lengkap) . '.pdf';
+
+                                            return response()->streamDownload(fn () => print($pdfBytes), $filename, [
+                                                'Content-Type' => 'application/pdf',
+                                            ]);
+                                        }),
+
                                     Action::make('download_word_draft')
                                         ->label('Download Word (.docx)')
                                         ->icon(Heroicon::OutlinedDocumentArrowDown)
@@ -277,7 +305,7 @@ class SuratKeluarResource extends Resource
                                         ->action(function ($get) {
                                             $surat = static::buildPreviewSurat($get);
                                             $path = app(SuratKeluarDocxService::class)->generate($surat);
-                                            $filename = str_replace(['/', '\\', ' '], '-', $surat->nomor_lengkap) . '.docx';
+                                            $filename = 'Surat_' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $surat->nomor_lengkap) . '.docx';
 
                                             return response()->download($path, $filename)->deleteFileAfterSend(true);
                                         }),

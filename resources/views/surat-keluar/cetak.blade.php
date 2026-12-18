@@ -300,8 +300,9 @@
             <button type="button" class="zoom-btn" onclick="sipadaZoom(0.1)" title="Perbesar">+</button>
         </div>
         <div class="toolbar-actions">
-            <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print / Simpan PDF</button>
+            <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print</button>
             @if ($surat->exists)
+                <a href="{{ route('surat-keluar.pdf', $surat) }}" class="btn btn-outline">Unduh PDF</a>
                 <a href="{{ route('surat-keluar.docx', $surat) }}" class="btn btn-outline">Unduh Word (.docx)</a>
             @endif
             @if (!request()->boolean('embed') && !($isPreview ?? false) && $surat->exists)
