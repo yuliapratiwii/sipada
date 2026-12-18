@@ -88,7 +88,7 @@ class PenomoranService
                 'sifat' => $data['sifat'] ?? 'Biasa',
                 'lampiran' => $data['lampiran'] ?? '-',
                 'isi_surat' => $data['isi_surat'] ?? null,
-                'penandatangan_jabatan' => $data['penandatangan_jabatan'] ?? 'Kepala,',
+                'penandatangan_jabatan' => $data['penandatangan_jabatan'] ?? 'Kepala BPS Kota Lubuk Linggau',
                 'penandatangan_nama' => $data['penandatangan_nama'] ?? 'Uray Naviandi',
                 'tembusan' => $data['tembusan'] ?? null,
                 'kode_arsip' => $kodeArsip,

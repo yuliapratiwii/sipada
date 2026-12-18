@@ -107,9 +107,9 @@ class SuratKeluarDocxService
         // 6. Tanda Tangan
         $ttdTable = $section->addTable($noBorder);
         $ttdRow = $ttdTable->addRow();
-        $ttdRow->addCell(5600);
-        $ttdCell = $ttdRow->addCell(4000);
-        $ttdCell->addText($surat->penandatangan_jabatan ?: 'Kepala,', ['size' => 11], ['spaceAfter' => 1150]);
+        $ttdRow->addCell(5300);
+        $ttdCell = $ttdRow->addCell(4300);
+        $ttdCell->addText($surat->penandatangan_jabatan ?: 'Kepala BPS Kota Lubuk Linggau', ['size' => 11], ['spaceAfter' => 1150]);
         $ttdCell->addText($surat->penandatangan_nama ?: 'Uray Naviandi', ['bold' => true, 'size' => 11], ['spaceAfter' => 0]);
 
         // 7. Tembusan

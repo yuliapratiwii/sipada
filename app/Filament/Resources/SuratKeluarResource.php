@@ -166,10 +166,6 @@ class SuratKeluarResource extends Resource
                             ->required()
                             ->rows(3),
 
-                        TextInput::make('tanggal_kegiatan')
-                            ->label('Tanggal Kegiatan (Opsional, khusus Briefing/Pelatihan)')
-                            ->maxLength(150),
-
                         Toggle::make('buat_dokumen')
                             ->label('Sekalian Generate Dokumen Surat (Cetak PDF / Unduh Word)')
                             ->helperText('Matikan jika hanya ingin mengambil nomor surat saja (buat surat manual).')
@@ -216,7 +212,7 @@ class SuratKeluarResource extends Resource
                                 TextInput::make('penandatangan_jabatan')
                                     ->label('Jabatan Penandatangan')
                                     ->live(onBlur: true)
-                                    ->default('Kepala,')
+                                    ->default('Kepala BPS Kota Lubuk Linggau')
                                     ->maxLength(120),
 
                                 TextInput::make('penandatangan_nama')
@@ -497,7 +493,7 @@ class SuratKeluarResource extends Resource
             'alamat_tujuan' => $get('alamat_tujuan') ?: '-',
             'tempat_tujuan' => $get('tempat_tujuan') ?: 'di tempat',
             'isi_surat' => $get('isi_surat') ?: SuratKeluar::defaultIsiUntukJenis($jenis),
-            'penandatangan_jabatan' => $get('penandatangan_jabatan') ?: 'Kepala,',
+            'penandatangan_jabatan' => $get('penandatangan_jabatan') ?: 'Kepala BPS Kota Lubuk Linggau',
             'penandatangan_nama' => $get('penandatangan_nama') ?: 'Uray Naviandi',
             'tembusan' => $get('tembusan'),
         ]);

@@ -100,7 +100,7 @@
             margin-bottom: 22px;
         }
         .ttd-table {
-            width: 220px;
+            width: 250px;
             margin-left: auto;
             border-collapse: collapse;
             margin-bottom: 18px;
@@ -208,7 +208,7 @@
 
     <table class="ttd-table">
         <tr>
-            <td>{{ $surat->penandatangan_jabatan ?: 'Kepala,' }}</td>
+            <td>{{ $surat->penandatangan_jabatan ?: 'Kepala BPS Kota Lubuk Linggau' }}</td>
         </tr>
         <tr>
             <td class="ttd-space"></td>

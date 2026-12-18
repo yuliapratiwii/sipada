@@ -227,7 +227,7 @@
             margin-bottom: 20px;
         }
         .ttd-box {
-            width: 220px;
+            width: 250px;
         }
         .ttd-space {
             height: 82px;
@@ -374,7 +374,7 @@
 
             <div class="ttd-wrap">
                 <div class="ttd-box">
-                    <div>{{ $surat->penandatangan_jabatan ?: 'Kepala,' }}</div>
+                    <div>{{ $surat->penandatangan_jabatan ?: 'Kepala BPS Kota Lubuk Linggau' }}</div>
                     <div class="ttd-space"></div>
                     <div><strong>{{ $surat->penandatangan_nama ?: 'Uray Naviandi' }}</strong></div>
                 </div>
