@@ -308,9 +308,7 @@
                 <a href="{{ route('surat-keluar.pdf', $surat) }}" class="btn btn-outline">Unduh PDF</a>
                 <a href="{{ route('surat-keluar.docx', $surat) }}" class="btn btn-outline">Unduh Word (.docx)</a>
             @endif
-            @if ($isPreview ?? false)
-                <button type="button" class="zoom-btn" onclick="sipadaClosePreview()" title="Tutup Pratinjau" style="font-size:18px; width:30px; height:30px;">✕</button>
-            @elseif (!request()->boolean('embed') && $surat->exists)
+            @if (!request()->boolean('embed') && !($isPreview ?? false) && $surat->exists)
                 <a href="{{ url('/admin/surat-keluars/' . $surat->id) }}" class="btn btn-outline">Kembali</a>
             @endif
         </div>
