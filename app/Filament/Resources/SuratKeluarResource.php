@@ -97,6 +97,9 @@ class SuratKeluarResource extends Resource
                         Grid::make(2)->schema([
                             DatePicker::make('tanggal_surat')
                                 ->label('Tanggal Surat')
+                                ->native(false)
+                                ->displayFormat('d/m/Y')
+                                ->closeOnDateSelection()
                                 ->required()
                                 ->default(now())
                                 ->live(),

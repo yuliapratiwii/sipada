@@ -245,8 +245,8 @@
             padding-top: 14px;
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 24px;
+            justify-content: flex-start;
+            gap: 16px;
         }
         .footer-berakhlak img {
             height: 38px;
