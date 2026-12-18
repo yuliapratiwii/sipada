@@ -154,6 +154,7 @@ class SuratKeluarResource extends Resource
 
                         TextInput::make('penyusun_nama')
                             ->label('Nama Penyusun / Pemohon Nomor')
+                            ->live(onBlur: true)
                             ->default(fn () => auth()->user()?->name)
                             ->datalist(fn () => User::query()->where('aktif', true)->orderBy('name')->pluck('name')->all())
                             ->helperText('Ketik beberapa huruf untuk saran nama pegawai, atau ketik manual nama lain.')
@@ -241,12 +242,18 @@ class SuratKeluarResource extends Resource
                                                 ->label('Download PDF')
                                                 ->icon(Heroicon::OutlinedDocumentText)
                                                 ->color('gray')
+                                                ->disabled(fn ($get) => ! static::isRequiredFieldsFilled($get))
+                                                ->tooltip(fn ($get) => static::isRequiredFieldsFilled($get) ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu')
                                                 ->action(function ($get) {
+                                                    if (! static::isRequiredFieldsFilled($get)) {
+                                                        Notification::make()->title('Lengkapi semua kolom wajib (*) terlebih dahulu')->danger()->send();
+
+                                                        return null;
+                                                    }
                                                     $surat = static::buildPreviewSurat($get);
                                                     $pdfBytes = Pdf::loadView('surat-keluar.pdf', ['surat' => $surat])->setPaper('a4')->output();
-                                                    $filename = 'Surat_' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $surat->nomor_lengkap) . '.pdf';
 
-                                                    return response()->streamDownload(fn () => print($pdfBytes), $filename, [
+                                                    return response()->streamDownload(fn () => print($pdfBytes), static::downloadFilename($surat, 'pdf'), [
                                                         'Content-Type' => 'application/pdf',
                                                     ]);
                                                 }),
@@ -254,12 +261,18 @@ class SuratKeluarResource extends Resource
                                                 ->label('Download Word')
                                                 ->icon(Heroicon::OutlinedDocumentArrowDown)
                                                 ->color('info')
+                                                ->disabled(fn ($get) => ! static::isRequiredFieldsFilled($get))
+                                                ->tooltip(fn ($get) => static::isRequiredFieldsFilled($get) ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu')
                                                 ->action(function ($get) {
+                                                    if (! static::isRequiredFieldsFilled($get)) {
+                                                        Notification::make()->title('Lengkapi semua kolom wajib (*) terlebih dahulu')->danger()->send();
+
+                                                        return null;
+                                                    }
                                                     $surat = static::buildPreviewSurat($get);
                                                     $path = app(SuratKeluarDocxService::class)->generate($surat);
-                                                    $filename = 'Surat_' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $surat->nomor_lengkap) . '.docx';
 
-                                                    return response()->download($path, $filename)->deleteFileAfterSend(true);
+                                                    return response()->download($path, static::downloadFilename($surat, 'docx'))->deleteFileAfterSend(true);
                                                 }),
                                             Action::make('print_modal_preview')
                                                 ->label('Print')
@@ -284,12 +297,18 @@ class SuratKeluarResource extends Resource
                                         ->label('Download PDF')
                                         ->icon(Heroicon::OutlinedDocumentText)
                                         ->color('gray')
+                                        ->disabled(fn ($get) => ! static::isRequiredFieldsFilled($get))
+                                        ->tooltip(fn ($get) => static::isRequiredFieldsFilled($get) ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu')
                                         ->action(function ($get) {
+                                            if (! static::isRequiredFieldsFilled($get)) {
+                                                Notification::make()->title('Lengkapi semua kolom wajib (*) terlebih dahulu')->danger()->send();
+
+                                                return null;
+                                            }
                                             $surat = static::buildPreviewSurat($get);
                                             $pdfBytes = Pdf::loadView('surat-keluar.pdf', ['surat' => $surat])->setPaper('a4')->output();
-                                            $filename = 'Surat_' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $surat->nomor_lengkap) . '.pdf';
 
-                                            return response()->streamDownload(fn () => print($pdfBytes), $filename, [
+                                            return response()->streamDownload(fn () => print($pdfBytes), static::downloadFilename($surat, 'pdf'), [
                                                 'Content-Type' => 'application/pdf',
                                             ]);
                                         }),
@@ -298,12 +317,18 @@ class SuratKeluarResource extends Resource
                                         ->label('Download Word')
                                         ->icon(Heroicon::OutlinedDocumentArrowDown)
                                         ->color('info')
+                                        ->disabled(fn ($get) => ! static::isRequiredFieldsFilled($get))
+                                        ->tooltip(fn ($get) => static::isRequiredFieldsFilled($get) ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu')
                                         ->action(function ($get) {
+                                            if (! static::isRequiredFieldsFilled($get)) {
+                                                Notification::make()->title('Lengkapi semua kolom wajib (*) terlebih dahulu')->danger()->send();
+
+                                                return null;
+                                            }
                                             $surat = static::buildPreviewSurat($get);
                                             $path = app(SuratKeluarDocxService::class)->generate($surat);
-                                            $filename = 'Surat_' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $surat->nomor_lengkap) . '.docx';
 
-                                            return response()->download($path, $filename)->deleteFileAfterSend(true);
+                                            return response()->download($path, static::downloadFilename($surat, 'docx'))->deleteFileAfterSend(true);
                                         }),
                                 ])->columnSpan(2),
                             ]),
@@ -474,6 +499,23 @@ class SuratKeluarResource extends Resource
                         Notification::make()->title('Nomor surat telah di-VOID')->warning()->send();
                     }),
             ]);
+    }
+
+    public static function isRequiredFieldsFilled(callable $get): bool
+    {
+        return filled($get('jenis'))
+            && filled($get('tanggal_surat'))
+            && filled($get('kode_arsip'))
+            && filled($get('alamat_tujuan'))
+            && filled($get('penyusun_nama'))
+            && filled($get('perihal'));
+    }
+
+    public static function downloadFilename(SuratKeluar $surat, string $extension): string
+    {
+        $safeNomor = str_replace(['/', '\\'], '-', (string) $surat->nomor_lengkap);
+
+        return "Surat {$safeNomor}.{$extension}";
     }
 
     public static function buildPreviewSurat(callable $get): SuratKeluar

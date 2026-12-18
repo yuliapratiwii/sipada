@@ -20,20 +20,20 @@ class SuratKeluarDokumenController extends Controller
 
     public function pdf(SuratKeluar $suratKeluar): Response
     {
-        $safeNomor = preg_replace('/[^A-Za-z0-9._-]+/', '_', $suratKeluar->nomor_lengkap);
+        $safeNomor = str_replace(['/', '\\'], '-', $suratKeluar->nomor_lengkap);
 
         return Pdf::loadView('surat-keluar.pdf', [
             'surat' => $suratKeluar,
-        ])->setPaper('a4')->download("Surat_{$safeNomor}.pdf");
+        ])->setPaper('a4')->download("Surat {$safeNomor}.pdf");
     }
 
     public function docx(SuratKeluar $suratKeluar, SuratKeluarDocxService $service): BinaryFileResponse
     {
         $path = $service->generate($suratKeluar);
-        $safeNomor = preg_replace('/[^A-Za-z0-9._-]+/', '_', $suratKeluar->nomor_lengkap);
+        $safeNomor = str_replace(['/', '\\'], '-', $suratKeluar->nomor_lengkap);
 
         return response()
-            ->download($path, "Surat_{$safeNomor}.docx", [
+            ->download($path, "Surat {$safeNomor}.docx", [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             ])
             ->deleteFileAfterSend(true);

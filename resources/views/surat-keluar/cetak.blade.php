@@ -300,12 +300,16 @@
             <button type="button" class="zoom-btn" onclick="sipadaZoom(0.1)" title="Perbesar">+</button>
         </div>
         <div class="toolbar-actions">
-            <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print</button>
+            @unless ($isPreview ?? false)
+                <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print</button>
+            @endunless
             @if ($surat->exists)
                 <a href="{{ route('surat-keluar.pdf', $surat) }}" class="btn btn-outline">Unduh PDF</a>
                 <a href="{{ route('surat-keluar.docx', $surat) }}" class="btn btn-outline">Unduh Word (.docx)</a>
             @endif
-            @if (!request()->boolean('embed') && !($isPreview ?? false) && $surat->exists)
+            @if ($isPreview ?? false)
+                <button type="button" class="zoom-btn" onclick="sipadaClosePreview()" title="Tutup Pratinjau" style="font-size:18px; width:30px; height:30px;">✕</button>
+            @elseif (!request()->boolean('embed') && $surat->exists)
                 <a href="{{ url('/admin/surat-keluars/' . $surat->id) }}" class="btn btn-outline">Kembali</a>
             @endif
         </div>
@@ -458,6 +462,27 @@
                     }
                 }
                 window.print();
+            };
+
+            window.sipadaClosePreview = function () {
+                try {
+                    var btn = window.parent && window.parent.document
+                        ? window.parent.document.querySelector('.fi-modal-close-btn')
+                        : null;
+                    if (btn) {
+                        btn.click();
+                        return;
+                    }
+                    if (window.parent) {
+                        window.parent.dispatchEvent(new KeyboardEvent('keydown', {
+                            key: 'Escape',
+                            code: 'Escape',
+                            keyCode: 27,
+                            which: 27,
+                            bubbles: true
+                        }));
+                    }
+                } catch (e) {}
             };
 
             window.addEventListener('load', window.sipadaFitWidth);
