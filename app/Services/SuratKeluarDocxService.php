@@ -117,20 +117,20 @@ class SuratKeluarDocxService
             }
         }
 
-        // 8. Footer BerAKHLAK & #bangga melayani bangsa
+        // 8. Footer BerAKHLAK & #bangga melayani bangsa (digabung sejajar di tengah)
         $berakhlakPath = public_path('images/logo-berakhlak.png');
         $banggaPath = public_path('images/logo-bangga.png');
         if (file_exists($berakhlakPath) || file_exists($banggaPath)) {
             $footer = $section->addFooter();
-            $fTable = $footer->addTable(['borderSize' => 0]);
-            $fRow = $fTable->addRow();
-            $cLeft = $fRow->addCell(6200);
+            $fRun = $footer->addTextRun(['alignment' => Jc::CENTER]);
             if (file_exists($berakhlakPath)) {
-                $cLeft->addImage($berakhlakPath, ['width' => 135, 'height' => 48]);
+                $fRun->addImage($berakhlakPath, ['width' => 125, 'height' => 44]);
             }
-            $cRight = $fRow->addCell(3400);
+            if (file_exists($berakhlakPath) && file_exists($banggaPath)) {
+                $fRun->addText('     ');
+            }
             if (file_exists($banggaPath)) {
-                $cRight->addImage($banggaPath, ['width' => 105, 'height' => 44, 'alignment' => Jc::END]);
+                $fRun->addImage($banggaPath, ['width' => 100, 'height' => 42]);
             }
         }
 

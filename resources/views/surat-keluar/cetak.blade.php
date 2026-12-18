@@ -242,14 +242,14 @@
         }
         .footer-berakhlak {
             margin-top: auto;
-            padding-top: 10px;
+            padding-top: 14px;
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 16px;
+            justify-content: center;
+            gap: 24px;
         }
         .footer-berakhlak img {
-            height: 40px;
+            height: 38px;
             width: auto;
         }
         @media print {
