@@ -7,7 +7,13 @@
     <style>
         @page {
             size: A4;
-            margin: 0;
+            margin: 16mm 20mm 22mm 20mm;
+            @top-left { content: none; }
+            @top-center { content: none; }
+            @top-right { content: none; }
+            @bottom-left { content: none; }
+            @bottom-center { content: none; }
+            @bottom-right { content: none; }
         }
         * {
             box-sizing: border-box;
@@ -263,11 +269,21 @@
             }
             .sheet {
                 zoom: 1 !important;
-                width: 210mm !important;
-                min-height: 297mm !important;
+                width: auto !important;
+                min-height: 259mm !important;
                 margin: 0 !important;
-                padding: 16mm 20mm !important;
+                padding: 0 !important;
                 box-shadow: none !important;
+            }
+            .ttd-wrap,
+            .tembusan,
+            .footer-berakhlak {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .isi, .wbk, .penutup {
+                orphans: 3;
+                widows: 3;
             }
         }
     </style>
