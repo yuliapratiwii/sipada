@@ -26,13 +26,15 @@ class ViewSuratKeluar extends ViewRecord
                 ->label('Cetak / Simpan PDF')
                 ->icon(Heroicon::OutlinedPrinter)
                 ->color('gray')
+                ->visible(fn () => filled($this->record->isi_surat))
                 ->url(fn () => route('surat-keluar.cetak', $this->record), true),
 
             Action::make('unduh_docx')
                 ->label('Unduh Word (.docx)')
                 ->icon(Heroicon::OutlinedDocumentArrowDown)
                 ->color('info')
-                ->url(fn () => route('surat-keluar.docx', $this->record)),
+                ->visible(fn () => filled($this->record->isi_surat))
+                ->url(fn () => route('surat-keluar.docx', $this->record), true),
 
             Action::make('salin_nomor')
                 ->label('Salin Nomor')

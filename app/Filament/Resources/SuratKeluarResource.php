@@ -19,6 +19,7 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
@@ -160,9 +161,15 @@ class SuratKeluarResource extends Resource
                             ->label('Tanggal Kegiatan (Opsional, khusus Briefing/Pelatihan)')
                             ->maxLength(150),
 
+                        Toggle::make('buat_dokumen')
+                            ->label('Sekalian Generate Dokumen Surat (Cetak PDF / Unduh Word)')
+                            ->helperText('Matikan jika hanya ingin mengambil nomor surat saja (buat surat manual).')
+                            ->default(false)
+                            ->live()
+                            ->dehydrated(false),
+
                         Section::make('Konten Dokumen Surat (Untuk Cetak PDF / Unduh Word)')
-                            ->collapsible()
-                            ->collapsed(false)
+                            ->visible(fn ($get) => (bool) $get('buat_dokumen'))
                             ->columns(2)
                             ->schema([
                                 Select::make('sifat')
@@ -343,13 +350,15 @@ class SuratKeluarResource extends Resource
                     ->label('Cetak / PDF')
                     ->icon(Heroicon::OutlinedPrinter)
                     ->color('gray')
+                    ->visible(fn (SuratKeluar $record) => filled($record->isi_surat))
                     ->url(fn (SuratKeluar $record) => route('surat-keluar.cetak', $record), true),
 
                 Action::make('unduh_docx')
                     ->label('Unduh Word')
                     ->icon(Heroicon::OutlinedDocumentArrowDown)
                     ->color('info')
-                    ->url(fn (SuratKeluar $record) => route('surat-keluar.docx', $record)),
+                    ->visible(fn (SuratKeluar $record) => filled($record->isi_surat))
+                    ->url(fn (SuratKeluar $record) => route('surat-keluar.docx', $record), true),
 
                 ViewAction::make()->label('Detail'),
 
