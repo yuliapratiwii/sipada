@@ -46,3 +46,27 @@ test('cetak HTML/PDF dan unduh Word docx surat keluar menghasilkan dokumen lengk
     $docx->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     expect(substr($docx->baseResponse->getFile()->getContent(), 0, 2))->toBe('PK');
 });
+
+test('pratinjau surat keluar yang belum disimpan tidak melempar UrlGenerationException', function () {
+    $surat = new \App\Models\SuratKeluar([
+        'jenis' => 'Surat Undangan',
+        'nomor_lengkap' => 'B-001/16740/VS.300/2026',
+        'tanggal_surat' => '2026-12-18',
+        'sifat' => 'Biasa',
+        'lampiran' => '-',
+        'perihal' => 'Pratinjau Sebelum Terbit',
+        'alamat_tujuan' => 'Camat Lubuklinggau Timur I',
+        'tempat_tujuan' => 'di tempat',
+        'isi_surat' => 'Isi surat pratinjau.',
+        'penandatangan_jabatan' => 'Kepala,',
+        'penandatangan_nama' => 'Uray Naviandi',
+    ]);
+
+    $html = view('surat-keluar.cetak', ['surat' => $surat, 'isPreview' => true])->render();
+
+    expect($html)
+        ->toContain('B-001/16740/VS.300/2026')
+        ->toContain('Pratinjau Sebelum Terbit')
+        ->toContain('embed-mode')
+        ->not->toContain('Unduh Word (.docx)');
+});

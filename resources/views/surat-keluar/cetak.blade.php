@@ -196,8 +196,8 @@
         }
     </style>
 </head>
-<body class="{{ request()->boolean('embed') ? 'embed-mode' : '' }}">
-    @unless (request()->boolean('embed'))
+<body class="{{ (request()->boolean('embed') || ($isPreview ?? false)) ? 'embed-mode' : '' }}">
+    @if (!request()->boolean('embed') && !($isPreview ?? false) && $surat->exists)
     <div class="toolbar">
         <div>Pratinjau Dokumen: <strong>{{ $surat->nomor_lengkap }}</strong></div>
         <div class="toolbar-actions">
@@ -206,7 +206,7 @@
             <a href="{{ url('/admin/surat-keluars/' . $surat->id) }}" class="btn btn-outline">Kembali</a>
         </div>
     </div>
-    @endunless
+    @endif
 
     <div class="sheet">
         <div>

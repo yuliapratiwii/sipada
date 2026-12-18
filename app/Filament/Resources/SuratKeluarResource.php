@@ -269,7 +269,7 @@ class SuratKeluarResource extends Resource
                                     'tembusan' => $get('tembusan'),
                                 ]);
 
-                                $html = view('surat-keluar.cetak', ['surat' => $surat])->render();
+                                $html = view('surat-keluar.cetak', ['surat' => $surat, 'isPreview' => true])->render();
 
                                 return new HtmlString(
                                     '<iframe id="sipada-live-preview-frame" srcdoc="' . e($html) . '" ' .
