@@ -25,6 +25,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -228,6 +229,54 @@ class SuratKeluarResource extends Resource
 
                 Section::make('Pratinjau Nomor Surat')
                     ->columnSpan(['lg' => 1])
+                    ->headerActions([
+                        Action::make('preview_surat_modal')
+                            ->label('Pratinjau Surat')
+                            ->icon(Heroicon::OutlinedEye)
+                            ->color('primary')
+                            ->visible(fn ($get) => (bool) $get('buat_dokumen'))
+                            ->modalHeading('Pratinjau Dokumen Surat (A4)')
+                            ->modalWidth(Width::FiveExtraLarge)
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Tutup')
+                            ->extraModalFooterActions([
+                                Action::make('print_modal_preview')
+                                    ->label('Print / Cetak')
+                                    ->icon(Heroicon::OutlinedPrinter)
+                                    ->color('primary')
+                                    ->extraAttributes([
+                                        'x-on:click' => "const f = document.getElementById('sipada-live-preview-frame'); if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); }",
+                                    ]),
+                            ])
+                            ->modalContent(function ($get) {
+                                $jenis = $get('jenis') ?? 'Surat Undangan';
+                                $kode = $get('kode_arsip') ?? 'KODE';
+                                $tgl = $get('tanggal_surat') ? \Carbon\Carbon::parse($get('tanggal_surat')) : now();
+                                $nomor = app(PenomoranService::class)->pratinjauFormat($jenis, $kode, $tgl->year);
+
+                                $surat = new SuratKeluar([
+                                    'jenis' => $jenis,
+                                    'nomor_lengkap' => $nomor,
+                                    'tanggal_surat' => $tgl,
+                                    'sifat' => $get('sifat') ?: 'Biasa',
+                                    'lampiran' => $get('lampiran') ?: '-',
+                                    'perihal' => $get('perihal') ?: '-',
+                                    'alamat_tujuan' => $get('alamat_tujuan') ?: '-',
+                                    'tempat_tujuan' => $get('tempat_tujuan') ?: 'di tempat',
+                                    'isi_surat' => $get('isi_surat') ?: SuratKeluar::defaultIsiUntukJenis($jenis),
+                                    'penandatangan_jabatan' => $get('penandatangan_jabatan') ?: 'Kepala,',
+                                    'penandatangan_nama' => $get('penandatangan_nama') ?: 'Uray Naviandi',
+                                    'tembusan' => $get('tembusan'),
+                                ]);
+
+                                $html = view('surat-keluar.cetak', ['surat' => $surat])->render();
+
+                                return new HtmlString(
+                                    '<iframe id="sipada-live-preview-frame" srcdoc="' . e($html) . '" ' .
+                                    'style="width:100%; height:75vh; border:1px solid #E5E7EB; border-radius:8px; background:#F1F5F9;"></iframe>'
+                                );
+                            }),
+                    ])
                     ->schema([
                         Placeholder::make('pratinjau_nomor')
                             ->label('Format Nomor yang Akan Diterbitkan')
@@ -242,42 +291,6 @@ class SuratKeluarResource extends Resource
                                     '<div class="p-4 rounded-lg border border-blue-200 bg-blue-50 dark:bg-slate-800 dark:border-slate-700">' .
                                     '<div class="font-mono-nomor text-lg font-semibold text-blue-900 dark:text-blue-200 break-all">' . e($preview) . '</div>' .
                                     '<div class="mt-2 text-xs text-slate-600 dark:text-slate-400">Estimasi nomor urut berikutnya berdasarkan nomor terakhir. Nomor resmi <strong>akan dikunci saat diterbitkan</strong> oleh server.</div>' .
-                                    '</div>'
-                                );
-                            }),
-
-                        Placeholder::make('pratinjau_dokumen_live')
-                            ->label('Pratinjau Dokumen Surat')
-                            ->visible(fn ($get) => (bool) $get('buat_dokumen'))
-                            ->content(function ($get) {
-                                $jenis = $get('jenis') ?? 'Surat Undangan';
-                                $kode = $get('kode_arsip') ?? 'KODE';
-                                $tgl = $get('tanggal_surat') ? \Carbon\Carbon::parse($get('tanggal_surat')) : now();
-                                $nomor = app(PenomoranService::class)->pratinjauFormat($jenis, $kode, $tgl->year);
-                                $sifat = $get('sifat') ?: 'Biasa';
-                                $lampiran = $get('lampiran') ?: '-';
-                                $hal = $get('perihal') ?: '-';
-                                $yth = $get('alamat_tujuan') ?: '-';
-                                $tempat = $get('tempat_tujuan') ?: 'di tempat';
-                                $isi = $get('isi_surat') ?: SuratKeluar::defaultIsiUntukJenis($jenis);
-                                $jabatanTtd = $get('penandatangan_jabatan') ?: 'Kepala,';
-                                $namaTtd = $get('penandatangan_nama') ?: 'Uray Naviandi';
-                                $tglStr = $tgl->locale('id')->translatedFormat('j F Y');
-
-                                return new HtmlString(
-                                    '<div style="font-family: Times New Roman, serif; font-size: 11px; line-height: 1.4; background:#fff; color:#111; border:1px solid #E5E7EB; border-radius:8px; padding:14px;">' .
-                                    '<div style="border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:8px; font-family:Arial,sans-serif;">' .
-                                    '<div style="font-weight:700; font-style:italic; font-size:11px;">BADAN PUSAT STATISTIK<br>KOTA LUBUK LINGGAU</div>' .
-                                    '<div style="font-size:8.5px; color:#374151;">Jl. Perumdam No.01 Lubuk Tanjung, Kota Lubuk Linggau 31614</div>' .
-                                    '</div>' .
-                                    '<div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:10px;">' .
-                                    '<div>Nomor: <b>' . e($nomor) . '</b><br>Sifat: ' . e($sifat) . '<br>Lampiran: ' . e($lampiran) . '<br>Hal: <b>' . e($hal) . '</b></div>' .
-                                    '<div style="white-space:nowrap;">Lubuk Linggau, ' . e($tglStr) . '</div>' .
-                                    '</div>' .
-                                    '<div style="margin-bottom:8px;"><b>Yth. ' . e($yth) . '</b><br>&nbsp;&nbsp;&nbsp;' . e($tempat) . '</div>' .
-                                    '<div style="white-space:pre-line; text-align:justify; margin-bottom:8px;">' . e($isi) . '</div>' .
-                                    '<div style="font-size:9.5px; color:#374151; margin-bottom:10px;"><i>[+ Paragraf WBK/WBBM BerAKHLAK & Penutup]</i></div>' .
-                                    '<div style="text-align:right; font-size:10px;"><div>' . e($jabatanTtd) . '</div><div style="height:22px;"></div><b>' . e($namaTtd) . '</b></div>' .
                                     '</div>'
                                 );
                             }),

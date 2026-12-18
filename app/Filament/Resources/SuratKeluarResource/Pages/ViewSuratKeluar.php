@@ -23,15 +23,22 @@ class ViewSuratKeluar extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('cetak_pdf')
-                ->label('Cetak / Simpan PDF')
+            Action::make('print_langsung')
+                ->label('Print')
                 ->icon(Heroicon::OutlinedPrinter)
+                ->color('primary')
+                ->visible(fn () => filled($this->record->isi_surat))
+                ->url(fn () => route('surat-keluar.cetak', ['suratKeluar' => $this->record, 'print' => 1]), true),
+
+            Action::make('cetak_pdf')
+                ->label('Download as PDF')
+                ->icon(Heroicon::OutlinedDocumentText)
                 ->color('gray')
                 ->visible(fn () => filled($this->record->isi_surat))
                 ->url(fn () => route('surat-keluar.cetak', $this->record), true),
 
             Action::make('unduh_docx')
-                ->label('Unduh Word (.docx)')
+                ->label('Download as Word')
                 ->icon(Heroicon::OutlinedDocumentArrowDown)
                 ->color('info')
                 ->visible(fn () => filled($this->record->isi_surat))
@@ -109,13 +116,31 @@ class ViewSuratKeluar extends ViewRecord
                 ]),
 
             Section::make('Pratinjau Dokumen Surat')
+                ->columnSpanFull()
                 ->visible(fn ($record) => filled($record->isi_surat))
+                ->headerActions([
+                    Action::make('print_preview_section')
+                        ->label('Print')
+                        ->icon(Heroicon::OutlinedPrinter)
+                        ->color('primary')
+                        ->url(fn ($record) => route('surat-keluar.cetak', ['suratKeluar' => $record, 'print' => 1]), true),
+                    Action::make('pdf_preview_section')
+                        ->label('Download as PDF')
+                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->color('gray')
+                        ->url(fn ($record) => route('surat-keluar.cetak', $record), true),
+                    Action::make('word_preview_section')
+                        ->label('Download as Word')
+                        ->icon(Heroicon::OutlinedDocumentArrowDown)
+                        ->color('info')
+                        ->url(fn ($record) => route('surat-keluar.docx', $record), true),
+                ])
                 ->schema([
                     TextEntry::make('preview_dokumen')
                         ->label('')
                         ->state(fn ($record) => new HtmlString(
                             '<iframe src="' . e(route('surat-keluar.cetak', ['suratKeluar' => $record, 'embed' => 1])) . '" ' .
-                            'style="width:100%; height:760px; border:1px solid #E5E7EB; border-radius:8px; background:#fff;"></iframe>'
+                            'style="width:100%; height:920px; border:1px solid #E5E7EB; border-radius:8px; background:#fff;"></iframe>'
                         )),
                 ]),
 

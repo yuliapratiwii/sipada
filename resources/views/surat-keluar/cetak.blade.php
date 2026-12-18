@@ -305,5 +305,12 @@
             </div>
         @endif
     </div>
+    @if (request()->boolean('print'))
+        <script>
+            window.addEventListener('load', function () {
+                setTimeout(function () { window.print(); }, 250);
+            });
+        </script>
+    @endif
 </body>
 </html>
