@@ -233,7 +233,7 @@ class SuratKeluarResource extends Resource
                                         ->icon(Heroicon::OutlinedEye)
                                         ->color('primary')
                                         ->modalHeading('Pratinjau Dokumen Surat (A4)')
-                                        ->modalWidth(Width::FiveExtraLarge)
+                                        ->modalWidth(Width::Screen)
                                         ->modalSubmitAction(false)
                                         ->modalCancelActionLabel('Tutup')
                                         ->extraModalFooterActions([
@@ -276,7 +276,7 @@ class SuratKeluarResource extends Resource
 
                                             return new HtmlString(
                                                 '<iframe id="sipada-live-preview-frame" srcdoc="' . e($html) . '" ' .
-                                                'style="width:100%; height:62vh; min-height:380px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                                                'style="width:100%; height:calc(100vh - 205px); min-height:480px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
                                             );
                                         }),
 
