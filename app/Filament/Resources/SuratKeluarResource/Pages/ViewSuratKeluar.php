@@ -22,6 +22,18 @@ class ViewSuratKeluar extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('cetak_pdf')
+                ->label('Cetak / Simpan PDF')
+                ->icon(Heroicon::OutlinedPrinter)
+                ->color('gray')
+                ->url(fn () => route('surat-keluar.cetak', $this->record), true),
+
+            Action::make('unduh_docx')
+                ->label('Unduh Word (.docx)')
+                ->icon(Heroicon::OutlinedDocumentArrowDown)
+                ->color('info')
+                ->url(fn () => route('surat-keluar.docx', $this->record)),
+
             Action::make('salin_nomor')
                 ->label('Salin Nomor')
                 ->icon(Heroicon::OutlinedClipboardDocument)

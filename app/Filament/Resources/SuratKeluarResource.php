@@ -83,6 +83,11 @@ class SuratKeluarResource extends Resource
                             ->createOptionUsing(fn (array $data): string => trim((string) $data['jenis_baru']))
                             ->required()
                             ->live()
+                            ->afterStateUpdated(function (?string $state, $set, $get) {
+                                if (blank($get('isi_surat'))) {
+                                    $set('isi_surat', SuratKeluar::defaultIsiUntukJenis($state));
+                                }
+                            })
                             ->default('Surat Undangan'),
 
                         Grid::make(2)->schema([
@@ -154,6 +159,56 @@ class SuratKeluarResource extends Resource
                         TextInput::make('tanggal_kegiatan')
                             ->label('Tanggal Kegiatan (Opsional, khusus Briefing/Pelatihan)')
                             ->maxLength(150),
+
+                        Section::make('Konten Dokumen Surat (Untuk Cetak PDF / Unduh Word)')
+                            ->collapsible()
+                            ->collapsed(false)
+                            ->columns(2)
+                            ->schema([
+                                Select::make('sifat')
+                                    ->label('Sifat')
+                                    ->options([
+                                        'Biasa' => 'Biasa',
+                                        'Penting' => 'Penting',
+                                        'Segera' => 'Segera',
+                                        'Rahasia' => 'Rahasia',
+                                    ])
+                                    ->default('Biasa'),
+
+                                TextInput::make('lampiran')
+                                    ->label('Lampiran')
+                                    ->default('-')
+                                    ->maxLength(100),
+
+                                TextInput::make('tempat_tujuan')
+                                    ->label('Tempat Tujuan (di bawah Yth.)')
+                                    ->default('di tempat')
+                                    ->maxLength(120)
+                                    ->columnSpan(2),
+
+                                Textarea::make('isi_surat')
+                                    ->label('Isi Surat')
+                                    ->default(fn () => SuratKeluar::defaultIsiUntukJenis('Surat Undangan'))
+                                    ->rows(6)
+                                    ->helperText('Paragraf Kop BPS, komitmen WBK/WBBM BerAKHLAK, dan penutup otomatis ditambahkan.')
+                                    ->columnSpan(2),
+
+                                TextInput::make('penandatangan_jabatan')
+                                    ->label('Jabatan Penandatangan')
+                                    ->default('Kepala,')
+                                    ->maxLength(120),
+
+                                TextInput::make('penandatangan_nama')
+                                    ->label('Nama Penandatangan')
+                                    ->default('Uray Naviandi')
+                                    ->maxLength(150),
+
+                                Textarea::make('tembusan')
+                                    ->label('Tembusan Yth. (1 baris per tujuan, opsional)')
+                                    ->default("Walikota Lubuk Linggau\nKepala BPS Provinsi Sumatera Selatan (sebagai laporan)")
+                                    ->rows(2)
+                                    ->columnSpan(2),
+                            ]),
                     ]),
 
                 Section::make('Pratinjau Nomor Surat')
@@ -283,6 +338,18 @@ class SuratKeluarResource extends Resource
                     ->extraAttributes(fn (SuratKeluar $record) => [
                         'x-on:click.stop.prevent' => "navigator.clipboard.writeText('" . addslashes($record->nomor_lengkap) . "'); new FilamentNotification().title('Nomor disalin: " . addslashes($record->nomor_lengkap) . "').success().send()",
                     ]),
+
+                Action::make('cetak_pdf')
+                    ->label('Cetak / PDF')
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->color('gray')
+                    ->url(fn (SuratKeluar $record) => route('surat-keluar.cetak', $record), true),
+
+                Action::make('unduh_docx')
+                    ->label('Unduh Word')
+                    ->icon(Heroicon::OutlinedDocumentArrowDown)
+                    ->color('info')
+                    ->url(fn (SuratKeluar $record) => route('surat-keluar.docx', $record)),
 
                 ViewAction::make()->label('Detail'),
 

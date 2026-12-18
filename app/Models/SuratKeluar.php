@@ -35,7 +35,14 @@ class SuratKeluar extends Model
         'nomor_lengkap',
         'tanggal_surat',
         'alamat_tujuan',
+        'tempat_tujuan',
         'perihal',
+        'sifat',
+        'lampiran',
+        'isi_surat',
+        'penandatangan_jabatan',
+        'penandatangan_nama',
+        'tembusan',
         'kode_arsip',
         'tanggal_kegiatan',
         'penyusun_id',
@@ -78,5 +85,15 @@ class SuratKeluar extends Model
     public function suratTugas(): HasOne
     {
         return $this->hasOne(SuratTugas::class, 'surat_keluar_id');
+    }
+
+    public static function defaultIsiUntukJenis(?string $jenis): string
+    {
+        return match ($jenis) {
+            'Surat Undangan' => "Dengan hormat,\n\nSehubungan dengan akan dilaksanakannya kegiatan dimaksud, bersama ini kami mengundang Bapak/Ibu untuk berkenan hadir pada:\n\nHari / Tanggal : ...\nWaktu          : ... WIB s.d. selesai\nTempat         : ...\nAcara          : ...",
+            'Surat Permohonan' => "Dengan hormat,\n\nSehubungan dengan pelaksanaan kegiatan statistik pada BPS Kota Lubuklinggau, bersama ini kami mengajukan permohonan ...",
+            'Surat Peminjaman' => "Dengan hormat,\n\nSehubungan dengan akan dilaksanakannya kegiatan ..., bersama ini kami mengajukan permohonan peminjaman ... pada tanggal ...",
+            default => "Dengan hormat,\n\nSehubungan dengan ..., bersama ini kami sampaikan bahwa ...",
+        };
     }
 }

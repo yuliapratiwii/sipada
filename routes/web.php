@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SuratKeluarDokumenController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -7,12 +8,19 @@ Route::get('/', function () {
     return redirect('/admin');
 });
 
-Route::middleware('auth')->get('/uploads/{path}', function (string $path) {
-    $clean = ltrim(str_replace('..', '', $path), '/');
+Route::middleware('auth')->group(function () {
+    Route::get('/surat-keluar/{suratKeluar}/cetak', [SuratKeluarDokumenController::class, 'cetak'])
+        ->name('surat-keluar.cetak');
+    Route::get('/surat-keluar/{suratKeluar}/docx', [SuratKeluarDokumenController::class, 'docx'])
+        ->name('surat-keluar.docx');
 
-    if (! Storage::disk('uploads')->exists($clean)) {
-        abort(404);
-    }
+    Route::get('/uploads/{path}', function (string $path) {
+        $clean = ltrim(str_replace('..', '', $path), '/');
 
-    return Storage::disk('uploads')->response($clean);
-})->where('path', '.*')->name('uploads.show');
+        if (! Storage::disk('uploads')->exists($clean)) {
+            abort(404);
+        }
+
+        return Storage::disk('uploads')->response($clean);
+    })->where('path', '.*')->name('uploads.show');
+});

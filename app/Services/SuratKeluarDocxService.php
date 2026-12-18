@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\SuratKeluar;
+use PhpOffice\PhpWord\IOFactory;
+use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\SimpleType\Jc;
+
+class SuratKeluarDocxService
+{
+    public function generate(SuratKeluar $surat): string
+    {
+        $phpWord = new PhpWord();
+        $phpWord->setDefaultFontName('Times New Roman');
+        $phpWord->setDefaultFontSize(11);
+
+        $section = $phpWord->addSection([
+            'paperSize' => 'A4',
+            'marginTop' => 900,
+            'marginBottom' => 900,
+            'marginLeft' => 1134,
+            'marginRight' => 1134,
+        ]);
+
+        // 1. Kop Surat BPS Kota Lubuklinggau
+        $kopTable = $section->addTable(['borderSize' => 0, 'cellMargin' => 40]);
+        $kopRow = $kopTable->addRow();
+        $logoCell = $kopRow->addCell(1400);
+        $logoPath = public_path('images/logo-bps.png');
+        if (file_exists($logoPath)) {
+            $logoCell->addImage($logoPath, ['width' => 62, 'height' => 48]);
+        }
+
+        $textCell = $kopRow->addCell(8200);
+        $textCell->addText('BADAN PUSAT STATISTIK', ['bold' => true, 'italic' => true, 'size' => 14, 'name' => 'Arial'], ['spaceAfter' => 0]);
+        $textCell->addText('KOTA LUBUK LINGGAU', ['bold' => true, 'italic' => true, 'size' => 14, 'name' => 'Arial'], ['spaceAfter' => 40]);
+        $textCell->addText('Jalan Perumdam No.01 Kelurahan Lubuk Tanjung, Kota Lubuk Linggau 31614', ['size' => 9, 'name' => 'Arial'], ['spaceAfter' => 0]);
+        $textCell->addText('Telp dan Fax: (0733) 323693', ['size' => 9, 'name' => 'Arial'], ['spaceAfter' => 0]);
+        $textCell->addText('Homepage: http://www.lubuklinggaukota.bps.go.id   E-mail: bps1674@bps.go.id', ['size' => 9, 'name' => 'Arial'], ['spaceAfter' => 0]);
+
+        $section->addLine([
+            'weight' => 2,
+            'width' => 475,
+            'height' => 0,
+            'color' => '000000',
+        ]);
+        $section->addTextBreak(1);
+
+        // 2. Blok Nomor / Sifat / Lampiran / Hal + Tanggal kanan
+        $tglFormatted = $surat->tanggal_surat
+            ? $surat->tanggal_surat->locale('id')->translatedFormat('j F Y')
+            : now()->locale('id')->translatedFormat('j F Y');
+
+        $metaTable = $section->addTable(['borderSize' => 0, 'cellMargin' => 20]);
+        $metaRows = [
+            ['Nomor', ':', $surat->nomor_lengkap, 'Lubuk Linggau, ' . $tglFormatted],
+            ['Sifat', ':', $surat->sifat ?: 'Biasa', ''],
+            ['Lampiran', ':', $surat->lampiran ?: '-', ''],
+            ['Hal', ':', $surat->perihal, ''],
+        ];
+
+        foreach ($metaRows as [$label, $colon, $val, $rightText]) {
+            $r = $metaTable->addRow();
+            $r->addCell(1300)->addText($label, ['size' => 11], ['spaceAfter' => 20]);
+            $r->addCell(250)->addText($colon, ['size' => 11], ['spaceAfter' => 20]);
+            $r->addCell(5000)->addText($val, ['size' => 11, 'bold' => $label === 'Hal'], ['spaceAfter' => 20]);
+            $r->addCell(3050)->addText($rightText, ['size' => 11], ['alignment' => Jc::END, 'spaceAfter' => 20]);
+        }
+
+        $section->addTextBreak(1);
+
+        // 3. Tujuan (Yth.)
+        $section->addText('Yth. ' . ($surat->alamat_tujuan ?: '-'), ['bold' => true, 'size' => 11], ['spaceAfter' => 20]);
+        $section->addText('       ' . ($surat->tempat_tujuan ?: 'di tempat'), ['size' => 11], ['spaceAfter' => 160]);
+
+        // 4. Isi Surat
+        $isi = trim((string) ($surat->isi_surat ?? ''));
+        if ($isi === '') {
+            $isi = SuratKeluar::defaultIsiUntukJenis($surat->jenis);
+        }
+        foreach (preg_split('/\r?\n/', $isi) as $line) {
+            $section->addText($line, ['size' => 11], ['spaceAfter' => 80, 'alignment' => Jc::BOTH]);
+        }
+
+        // 5. Paragraf Integritas WBK/WBBM & Penutup
+        $section->addText(
+            'Dalam rangka mendukung WBK dan WBBM, BPS Kota Lubuk Linggau berkomitmen menjaga integritas dan memegang teguh nilai-nilai ASN BerAKHLAK. Apabila dalam pelayanan kami terdapat penyimpangan/pelanggaran kode etik, mohon berkenan melaporkan melalui lapor.go.id atau WA : 0822-7877-9667.',
+            ['size' => 11],
+            ['spaceAfter' => 120, 'alignment' => Jc::BOTH]
+        );
+        $section->addText(
+            'Demikian disampaikan, atas perhatian dan kerjasamanya disampaikan terima kasih.',
+            ['size' => 11],
+            ['spaceAfter' => 240]
+        );
+
+        // 6. Tanda Tangan
+        $ttdTable = $section->addTable(['borderSize' => 0]);
+        $ttdRow = $ttdTable->addRow();
+        $ttdRow->addCell(5600);
+        $ttdCell = $ttdRow->addCell(4000);
+        $ttdCell->addText($surat->penandatangan_jabatan ?: 'Kepala,', ['size' => 11], ['spaceAfter' => 700]);
+        $ttdCell->addText($surat->penandatangan_nama ?: 'Uray Naviandi', ['bold' => true, 'size' => 11], ['spaceAfter' => 0]);
+
+        // 7. Tembusan
+        $tembusanLines = array_values(array_filter(
+            array_map('trim', preg_split('/\r?\n/', (string) ($surat->tembusan ?? ''))),
+            fn ($l) => $l !== ''
+        ));
+        if (! empty($tembusanLines)) {
+            $section->addTextBreak(1);
+            $section->addText('Tembusan Yth.', ['bold' => true, 'size' => 10], ['spaceAfter' => 20]);
+            foreach ($tembusanLines as $i => $tLine) {
+                $clean = preg_replace('/^\d+\.\s*/', '', $tLine);
+                $section->addText(($i + 1) . '. ' . $clean, ['size' => 10], ['spaceAfter' => 20]);
+            }
+        }
+
+        // 8. Footer BerAKHLAK
+        $berakhlakPath = public_path('images/logo-berakhlak.png');
+        if (file_exists($berakhlakPath)) {
+            $footer = $section->addFooter();
+            $footer->addImage($berakhlakPath, ['width' => 140, 'height' => 44, 'alignment' => Jc::START]);
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'sipada_docx_') . '.docx';
+        IOFactory::createWriter($phpWord, 'Word2007')->save($tmp);
+
+        return $tmp;
+    }
+}
