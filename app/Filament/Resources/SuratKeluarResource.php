@@ -62,40 +62,40 @@ class SuratKeluarResource extends Resource
                 Section::make('Detail Surat Keluar')
                     ->columnSpan(['lg' => 2])
                     ->schema([
-                        Select::make('jenis')
-                            ->label('Jenis Surat')
-                            ->searchable()
-                            ->options(function () {
-                                $base = collect(SuratKeluar::JENIS_LIST)->except('Surat Tugas')->all();
-                                $existing = SuratKeluar::query()
-                                    ->select('jenis')
-                                    ->distinct()
-                                    ->whereNotNull('jenis')
-                                    ->where('jenis', '!=', 'Surat Tugas')
-                                    ->pluck('jenis', 'jenis')
-                                    ->all();
-
-                                return array_merge($base, $existing);
-                            })
-                            ->getOptionLabelUsing(fn (?string $value) => $value)
-                            ->createOptionForm([
-                                TextInput::make('jenis_baru')
-                                    ->label('Nama Jenis / Kategori Surat Baru')
-                                    ->placeholder('mis. Surat Edaran')
-                                    ->required()
-                                    ->maxLength(60),
-                            ])
-                            ->createOptionUsing(fn (array $data): string => trim((string) $data['jenis_baru']))
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(function (?string $state, $set, $get) {
-                                if (blank($get('isi_surat'))) {
-                                    $set('isi_surat', SuratKeluar::defaultIsiUntukJenis($state));
-                                }
-                            })
-                            ->default('Surat Undangan'),
-
                         Grid::make(2)->schema([
+                            Select::make('jenis')
+                                ->label('Jenis Surat')
+                                ->searchable()
+                                ->options(function () {
+                                    $base = collect(SuratKeluar::JENIS_LIST)->except('Surat Tugas')->all();
+                                    $existing = SuratKeluar::query()
+                                        ->select('jenis')
+                                        ->distinct()
+                                        ->whereNotNull('jenis')
+                                        ->where('jenis', '!=', 'Surat Tugas')
+                                        ->pluck('jenis', 'jenis')
+                                        ->all();
+
+                                    return array_merge($base, $existing);
+                                })
+                                ->getOptionLabelUsing(fn (?string $value) => $value)
+                                ->createOptionForm([
+                                    TextInput::make('jenis_baru')
+                                        ->label('Nama Jenis / Kategori Surat Baru')
+                                        ->placeholder('mis. Surat Edaran')
+                                        ->required()
+                                        ->maxLength(60),
+                                ])
+                                ->createOptionUsing(fn (array $data): string => trim((string) $data['jenis_baru']))
+                                ->required()
+                                ->live()
+                                ->afterStateUpdated(function (?string $state, $set, $get) {
+                                    if (blank($get('isi_surat'))) {
+                                        $set('isi_surat', SuratKeluar::defaultIsiUntukJenis($state));
+                                    }
+                                })
+                                ->default('Surat Undangan'),
+
                             DatePicker::make('tanggal_surat')
                                 ->label('Tanggal Surat')
                                 ->native(false)
@@ -104,8 +104,9 @@ class SuratKeluarResource extends Resource
                                 ->required()
                                 ->default(now())
                                 ->live(),
+                        ]),
 
-                            Select::make('kode_arsip')
+                        Select::make('kode_arsip')
                                 ->label('Kode Arsip')
                                 ->searchable()
                                 ->required()
@@ -144,7 +145,6 @@ class SuratKeluarResource extends Resource
 
                                     return $kode;
                                 }),
-                        ]),
 
                         TextInput::make('alamat_tujuan')
                             ->label('Alamat / Tujuan Surat')
