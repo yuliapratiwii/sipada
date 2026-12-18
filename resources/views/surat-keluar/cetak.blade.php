@@ -184,9 +184,20 @@
                 box-shadow: none;
             }
         }
+        body.embed-mode {
+            background: #FFFFFF;
+        }
+        body.embed-mode .sheet {
+            width: 100%;
+            min-height: auto;
+            margin: 0;
+            padding: 12mm 14mm;
+            box-shadow: none;
+        }
     </style>
 </head>
-<body>
+<body class="{{ request()->boolean('embed') ? 'embed-mode' : '' }}">
+    @unless (request()->boolean('embed'))
     <div class="toolbar">
         <div>Pratinjau Dokumen: <strong>{{ $surat->nomor_lengkap }}</strong></div>
         <div class="toolbar-actions">
@@ -195,6 +206,7 @@
             <a href="{{ url('/admin/surat-keluars/' . $surat->id) }}" class="btn btn-outline">Kembali</a>
         </div>
     </div>
+    @endunless
 
     <div class="sheet">
         <div>

@@ -14,6 +14,7 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\HtmlString;
 
 class ViewSuratKeluar extends ViewRecord
 {
@@ -105,6 +106,17 @@ class ViewSuratKeluar extends ViewRecord
                         ->label('Alasan VOID')
                         ->visible(fn ($record) => $record->status === SuratKeluar::STATUS_VOID)
                         ->columnSpan(3),
+                ]),
+
+            Section::make('Pratinjau Dokumen Surat')
+                ->visible(fn ($record) => filled($record->isi_surat))
+                ->schema([
+                    TextEntry::make('preview_dokumen')
+                        ->label('')
+                        ->state(fn ($record) => new HtmlString(
+                            '<iframe src="' . e(route('surat-keluar.cetak', ['suratKeluar' => $record, 'embed' => 1])) . '" ' .
+                            'style="width:100%; height:760px; border:1px solid #E5E7EB; border-radius:8px; background:#fff;"></iframe>'
+                        )),
                 ]),
 
             Section::make('Riwayat Audit')
