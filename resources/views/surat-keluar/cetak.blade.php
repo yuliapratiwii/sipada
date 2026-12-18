@@ -160,9 +160,13 @@
         .footer-berakhlak {
             margin-top: auto;
             padding-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
         }
         .footer-berakhlak img {
-            height: 44px;
+            height: 40px;
             width: auto;
         }
         @media print {
@@ -278,9 +282,14 @@
             @endif
         </div>
 
-        @if (file_exists(public_path('images/logo-berakhlak.png')))
+        @if (file_exists(public_path('images/logo-berakhlak.png')) || file_exists(public_path('images/logo-bangga.png')))
             <div class="footer-berakhlak">
-                <img src="{{ asset('images/logo-berakhlak.png') }}" alt="BerAKHLAK">
+                @if (file_exists(public_path('images/logo-berakhlak.png')))
+                    <img src="{{ asset('images/logo-berakhlak.png') }}" alt="BerAKHLAK">
+                @endif
+                @if (file_exists(public_path('images/logo-bangga.png')))
+                    <img src="{{ asset('images/logo-bangga.png') }}" alt="Bangga Melayani Bangsa">
+                @endif
             </div>
         @endif
     </div>

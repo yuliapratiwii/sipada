@@ -117,11 +117,21 @@ class SuratKeluarDocxService
             }
         }
 
-        // 8. Footer BerAKHLAK
+        // 8. Footer BerAKHLAK & #bangga melayani bangsa
         $berakhlakPath = public_path('images/logo-berakhlak.png');
-        if (file_exists($berakhlakPath)) {
+        $banggaPath = public_path('images/logo-bangga.png');
+        if (file_exists($berakhlakPath) || file_exists($banggaPath)) {
             $footer = $section->addFooter();
-            $footer->addImage($berakhlakPath, ['width' => 140, 'height' => 44, 'alignment' => Jc::START]);
+            $fTable = $footer->addTable(['borderSize' => 0]);
+            $fRow = $fTable->addRow();
+            $cLeft = $fRow->addCell(6200);
+            if (file_exists($berakhlakPath)) {
+                $cLeft->addImage($berakhlakPath, ['width' => 135, 'height' => 48]);
+            }
+            $cRight = $fRow->addCell(3400);
+            if (file_exists($banggaPath)) {
+                $cRight->addImage($banggaPath, ['width' => 105, 'height' => 44, 'alignment' => Jc::END]);
+            }
         }
 
         $tmp = tempnam(sys_get_temp_dir(), 'sipada_docx_') . '.docx';
