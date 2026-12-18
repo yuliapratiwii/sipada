@@ -7,7 +7,7 @@
     <style>
         @page {
             size: A4;
-            margin: 16mm 20mm 16mm 20mm;
+            margin: 0;
         }
         * {
             box-sizing: border-box;
@@ -249,6 +249,8 @@
         @media print {
             html, body {
                 background: #FFFFFF !important;
+                margin: 0 !important;
+                padding: 0 !important;
             }
             .toolbar {
                 display: none !important;
@@ -261,10 +263,10 @@
             }
             .sheet {
                 zoom: 1 !important;
-                width: auto !important;
-                min-height: 265mm !important;
+                width: 210mm !important;
+                min-height: 297mm !important;
                 margin: 0 !important;
-                padding: 0 !important;
+                padding: 16mm 20mm !important;
                 box-shadow: none !important;
             }
         }
