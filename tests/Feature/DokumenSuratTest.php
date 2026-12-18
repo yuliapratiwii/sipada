@@ -73,6 +73,7 @@ test('pratinjau surat keluar yang belum disimpan tidak melempar UrlGenerationExc
         ->toContain('B-001/16740/VS.300/2026')
         ->toContain('Pratinjau Sebelum Terbit')
         ->toContain('sipada-pdf-viewport')
-        ->toContain('sipadaPrint()')
+        ->toContain('sipadaClosePreview()')
+        ->not->toContain('sipadaPrint()')
         ->not->toContain('Unduh Word (.docx)');
 });
