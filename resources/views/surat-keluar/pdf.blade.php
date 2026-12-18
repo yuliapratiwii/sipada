@@ -107,7 +107,7 @@
             page-break-inside: avoid;
         }
         .ttd-space {
-            height: 54px;
+            height: 82px;
         }
         .tembusan {
             font-size: 10pt;

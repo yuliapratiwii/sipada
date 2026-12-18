@@ -23,8 +23,17 @@ class SuratKeluarDocxService
             'marginRight' => 1134,
         ]);
 
+        $noBorder = [
+            'borderTopSize' => 0, 'borderTopColor' => 'FFFFFF', 'borderTopStyle' => 'none',
+            'borderBottomSize' => 0, 'borderBottomColor' => 'FFFFFF', 'borderBottomStyle' => 'none',
+            'borderLeftSize' => 0, 'borderLeftColor' => 'FFFFFF', 'borderLeftStyle' => 'none',
+            'borderRightSize' => 0, 'borderRightColor' => 'FFFFFF', 'borderRightStyle' => 'none',
+            'borderInsideHSize' => 0, 'borderInsideHColor' => 'FFFFFF', 'borderInsideHStyle' => 'none',
+            'borderInsideVSize' => 0, 'borderInsideVColor' => 'FFFFFF', 'borderInsideVStyle' => 'none',
+        ];
+
         // 1. Kop Surat BPS Kota Lubuklinggau
-        $kopTable = $section->addTable(['borderSize' => 0, 'cellMargin' => 40]);
+        $kopTable = $section->addTable(array_merge($noBorder, ['cellMargin' => 40]));
         $kopRow = $kopTable->addRow();
         $logoCell = $kopRow->addCell(1400);
         $logoPath = public_path('images/logo-bps.png');
@@ -52,7 +61,7 @@ class SuratKeluarDocxService
             ? $surat->tanggal_surat->locale('id')->translatedFormat('j F Y')
             : now()->locale('id')->translatedFormat('j F Y');
 
-        $metaTable = $section->addTable(['borderSize' => 0, 'cellMargin' => 20]);
+        $metaTable = $section->addTable(array_merge($noBorder, ['cellMargin' => 20]));
         $metaRows = [
             ['Nomor', ':', $surat->nomor_lengkap, 'Lubuk Linggau, ' . $tglFormatted],
             ['Sifat', ':', $surat->sifat ?: 'Biasa', ''],
@@ -62,10 +71,10 @@ class SuratKeluarDocxService
 
         foreach ($metaRows as [$label, $colon, $val, $rightText]) {
             $r = $metaTable->addRow();
-            $r->addCell(1300)->addText($label, ['size' => 11], ['spaceAfter' => 20]);
+            $r->addCell(1250)->addText($label, ['size' => 11], ['spaceAfter' => 20]);
             $r->addCell(250)->addText($colon, ['size' => 11], ['spaceAfter' => 20]);
-            $r->addCell(5000)->addText($val, ['size' => 11, 'bold' => $label === 'Hal'], ['spaceAfter' => 20]);
-            $r->addCell(3050)->addText($rightText, ['size' => 11], ['alignment' => Jc::END, 'spaceAfter' => 20]);
+            $r->addCell(4500)->addText($val, ['size' => 11, 'bold' => $label === 'Hal'], ['spaceAfter' => 20]);
+            $r->addCell(3600)->addText($rightText, ['size' => 11], ['alignment' => Jc::END, 'spaceAfter' => 20]);
         }
 
         $section->addTextBreak(1);
@@ -96,11 +105,11 @@ class SuratKeluarDocxService
         );
 
         // 6. Tanda Tangan
-        $ttdTable = $section->addTable(['borderSize' => 0]);
+        $ttdTable = $section->addTable($noBorder);
         $ttdRow = $ttdTable->addRow();
         $ttdRow->addCell(5600);
         $ttdCell = $ttdRow->addCell(4000);
-        $ttdCell->addText($surat->penandatangan_jabatan ?: 'Kepala,', ['size' => 11], ['spaceAfter' => 700]);
+        $ttdCell->addText($surat->penandatangan_jabatan ?: 'Kepala,', ['size' => 11], ['spaceAfter' => 1150]);
         $ttdCell->addText($surat->penandatangan_nama ?: 'Uray Naviandi', ['bold' => true, 'size' => 11], ['spaceAfter' => 0]);
 
         // 7. Tembusan

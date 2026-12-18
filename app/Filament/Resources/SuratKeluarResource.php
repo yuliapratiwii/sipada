@@ -233,7 +233,7 @@ class SuratKeluarResource extends Resource
 
                                 Actions::make([
                                     Action::make('preview_surat_modal')
-                                        ->label('Pratinjau Surat (A4)')
+                                        ->label('Pratinjau (A4)')
                                         ->icon(Heroicon::OutlinedEye)
                                         ->color('primary')
                                         ->modalHeading('Pratinjau Dokumen Surat (A4)')
@@ -255,7 +255,7 @@ class SuratKeluarResource extends Resource
                                                     ]);
                                                 }),
                                             Action::make('download_word_from_modal')
-                                                ->label('Download Word (.docx)')
+                                                ->label('Download Word')
                                                 ->icon(Heroicon::OutlinedDocumentArrowDown)
                                                 ->color('info')
                                                 ->action(function ($get) {
@@ -280,7 +280,7 @@ class SuratKeluarResource extends Resource
 
                                             return new HtmlString(
                                                 '<iframe id="sipada-live-preview-frame" srcdoc="' . e($html) . '" ' .
-                                                'style="width:100%; height:78vh; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                                                'style="width:100%; height:62vh; min-height:380px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
                                             );
                                         }),
 
@@ -299,7 +299,7 @@ class SuratKeluarResource extends Resource
                                         }),
 
                                     Action::make('download_word_draft')
-                                        ->label('Download Word (.docx)')
+                                        ->label('Download Word')
                                         ->icon(Heroicon::OutlinedDocumentArrowDown)
                                         ->color('info')
                                         ->action(function ($get) {

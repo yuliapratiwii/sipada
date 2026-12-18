@@ -230,7 +230,7 @@
             width: 220px;
         }
         .ttd-space {
-            height: 58px;
+            height: 82px;
         }
         .tembusan {
             font-size: 10pt;
