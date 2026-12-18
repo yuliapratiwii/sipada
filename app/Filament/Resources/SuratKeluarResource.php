@@ -234,7 +234,6 @@ class SuratKeluarResource extends Resource
                                         ->icon(Heroicon::OutlinedEye)
                                         ->color('primary')
                                         ->modalHeading('Pratinjau Dokumen Surat (A4)')
-                                        ->closeButton(true)
                                         ->modalWidth(Width::Screen)
                                         ->modalSubmitAction(false)
                                         ->modalCancelActionLabel('Tutup')
