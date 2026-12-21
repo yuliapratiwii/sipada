@@ -255,7 +255,7 @@ class SuratTugasResource extends Resource
                             Grid::make(['default' => 1, 'md' => 3])->schema([
                                 TextInput::make('nama_mitra')->label('Nama Lengkap')->required()->maxLength(150),
                                 TextInput::make('nip')->label('NIP')->placeholder('Kosongkan jika Mitra')->extraAttributes(['class' => 'font-mono-nomor'])->maxLength(40),
-                                TextInput::make('jabatan')->label('Jabatan')->default('Statistisi')->maxLength(120),
+                                TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
                             ]),
                         ]),
 
@@ -490,16 +490,19 @@ class SuratTugasResource extends Resource
         $sk = new SuratKeluar(['nomor_lengkap' => $nomorSt]);
         $st->setRelation('suratKeluar', $sk);
 
-        $pesertaCollection = collect($get('peserta_list') ?? [])->values()->map(function (array $row) use ($st, $nomorSpd) {
-            $isPegawai = ($row['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI';
-            $p = new SuratTugasPeserta([
-                'user_id' => $row['user_id'] ?? null,
-                'nama_mitra' => $row['nama_mitra'] ?? 'Peserta',
-                'nip' => $row['nip'] ?? null,
-                'golongan' => $row['golongan'] ?? null,
-                'jabatan' => $row['jabatan'] ?? null,
-                'nomor_spd' => $isPegawai ? $nomorSpd : null,
-            ]);
+        $pesertaCollection = collect($get('peserta_list') ?? [])
+            ->filter(fn (array $row) => filled($row['user_id'] ?? null) || filled($row['nama_mitra'] ?? null))
+            ->values()
+            ->map(function (array $row) use ($st, $nomorSpd) {
+                $isPegawai = ($row['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI';
+                $p = new SuratTugasPeserta([
+                    'user_id' => $row['user_id'] ?? null,
+                    'nama_mitra' => $row['nama_mitra'] ?? null,
+                    'nip' => $row['nip'] ?? null,
+                    'golongan' => $row['golongan'] ?? null,
+                    'jabatan' => $row['jabatan'] ?? null,
+                    'nomor_spd' => $isPegawai ? $nomorSpd : null,
+                ]);
             if (! empty($row['user_id']) && ($u = User::find($row['user_id']))) {
                 $p->setRelation('user', $u);
             }

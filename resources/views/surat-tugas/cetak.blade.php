@@ -141,7 +141,9 @@
                     <td class="col-label">Kepada</td>
                     <td class="col-colon">:</td>
                     <td>
-                        @if ($pesertaList->count() === 1)
+                        @if ($pesertaList->isEmpty())
+                            <div>-</div>
+                        @elseif ($pesertaList->count() === 1)
                             @php $p = $pesertaList->first(); @endphp
                             <div>{{ $p->nama_lengkap }}</div>
                             @if (filled($p->jabatan))
@@ -149,7 +151,12 @@
                             @endif
                         @else
                             @foreach ($pesertaList as $p)
-                                <div>{{ $loop->iteration }}. {{ $p->nama_lengkap }}{{ filled($p->jabatan) ? ' — ' . $p->jabatan : '' }}</div>
+                                <div style="margin-bottom: 4px;">
+                                    <div>{{ $loop->iteration }}. {{ $p->nama_lengkap }}</div>
+                                    @if (filled($p->jabatan))
+                                        <div style="padding-left: 16px;">{{ $p->jabatan }}</div>
+                                    @endif
+                                </div>
                             @endforeach
                         @endif
                     </td>

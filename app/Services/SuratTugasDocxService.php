@@ -120,7 +120,9 @@ class SuratTugasDocxService
         $rk->addCell(1700)->addText('Kepada', ['size' => 10.5], ['spaceAfter' => 40]);
         $rk->addCell(300)->addText(':', ['size' => 10.5], ['spaceAfter' => 40]);
         $ck = $rk->addCell(7600);
-        if ($d['pesertaList']->count() === 1) {
+        if ($d['pesertaList']->isEmpty()) {
+            $ck->addText('-', ['size' => 10.5], ['spaceAfter' => 60]);
+        } elseif ($d['pesertaList']->count() === 1) {
             $p = $d['pesertaList']->first();
             $ck->addText($p->nama_lengkap, ['size' => 10.5], ['spaceAfter' => 10]);
             if (filled($p->jabatan)) {
@@ -128,8 +130,10 @@ class SuratTugasDocxService
             }
         } else {
             foreach ($d['pesertaList']->values() as $idx => $p) {
-                $jab = filled($p->jabatan) ? " — {$p->jabatan}" : '';
-                $ck->addText(($idx + 1) . '. ' . $p->nama_lengkap . $jab, ['size' => 10.5], ['spaceAfter' => 30]);
+                $ck->addText(($idx + 1) . '. ' . $p->nama_lengkap, ['size' => 10.5], ['spaceAfter' => filled($p->jabatan) ? 10 : 40]);
+                if (filled($p->jabatan)) {
+                    $ck->addText('    ' . $p->jabatan, ['size' => 10.5], ['spaceAfter' => 40]);
+                }
             }
         }
 
