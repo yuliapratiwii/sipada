@@ -175,8 +175,16 @@ class SuratTugasResource extends Resource
                             }),
                     ]),
 
-                    Textarea::make('menimbang')->label('Menimbang (Opsional)')->rows(2),
-                    Textarea::make('tugas')->label('Uraian Tugas')->required()->rows(3),
+                    Textarea::make('menimbang')
+                        ->label('Menimbang')
+                        ->default("a. bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;\nb. bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud")
+                        ->helperText('Bisa diubah sesuai kegiatan. Gunakan baris baru untuk poin a, b, dst.')
+                        ->rows(3),
+                    Textarea::make('tugas')
+                        ->label('Untuk (Uraian Tugas)')
+                        ->helperText('Mengisi bagian "Untuk" pada Surat Tugas dan "Maksud perjalanan dinas" pada SPD.')
+                        ->required()
+                        ->rows(3),
 
                     Grid::make(3)->schema([
                         TextInput::make('tujuan')->label('Tujuan / Lokasi')->required()->maxLength(500),
@@ -198,10 +206,10 @@ class SuratTugasResource extends Resource
                     ]),
                 ]),
 
-            Section::make('Daftar Pegawai / Mitra Statistik yang Ditugaskan')
+            Section::make('Daftar Pegawai / Mitra Statistik yang Ditugaskan (Bagian Kepada)')
                 ->columnSpanFull()
                 ->visibleOn('create')
-                ->description('Setiap orang akan tampil sebagai 1 baris tersendiri di tabel. Pilih "Pegawai" agar terbit SPD, atau "Mitra" jika tanpa SPD.')
+                ->description('Mengisi bagian "Kepada" pada Surat Tugas (Nama & Jabatan). Setiap orang tampil sebagai 1 baris di tabel; Pegawai otomatis terbit SPD.')
                 ->schema([
                     Repeater::make('peserta_list')
                         ->label('Peserta')
@@ -301,21 +309,38 @@ class SuratTugasResource extends Resource
                     ]),
                 ]),
 
-            // Form saat EDIT (edit 1 baris peserta & nomor SPD-nya)
-            Section::make('Edit Data Peserta & Nomor SPD')
+            // Form saat EDIT (edit 1 baris peserta / Kepada, SPD, serta Menimbang & Untuk)
+            Section::make('Edit Data Peserta (Kepada) & Nomor SPD')
                 ->columnSpanFull()
                 ->visibleOn('edit')
                 ->columns(3)
                 ->schema([
-                    TextInput::make('nama_mitra')->label('Nama Lengkap')->required()->maxLength(150),
+                    TextInput::make('nama_mitra')->label('Nama Lengkap (Kepada)')->required()->maxLength(150),
                     TextInput::make('nip')->label('NIP')->maxLength(40),
-                    TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
+                    TextInput::make('jabatan')->label('Jabatan (Kepada)')->maxLength(120),
                     TextInput::make('nomor_urut_spd')->label('No. Urut SPD')->numeric(),
                     TextInput::make('nomor_spd')
                         ->label('Nomor SPD')
                         ->extraAttributes(['class' => 'font-mono-nomor'])
                         ->maxLength(120)
                         ->columnSpan(2),
+                ]),
+
+            Section::make('Edit Isi Surat Tugas (Menimbang & Untuk)')
+                ->columnSpanFull()
+                ->visibleOn('edit')
+                ->schema([
+                    Textarea::make('st_menimbang')
+                        ->label('Menimbang')
+                        ->rows(3)
+                        ->afterStateHydrated(fn ($set, $record) => $set('st_menimbang', $record?->suratTugas?->menimbang ?: "a. bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;\nb. bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud"))
+                        ->dehydrated(false),
+                    Textarea::make('st_tugas')
+                        ->label('Untuk (Uraian Tugas)')
+                        ->rows(3)
+                        ->required()
+                        ->afterStateHydrated(fn ($set, $record) => $set('st_tugas', $record?->suratTugas?->tugas))
+                        ->dehydrated(false),
                 ]),
         ]);
     }

@@ -39,6 +39,6 @@ class SuratTugasPeserta extends Model
 
     public function getNamaLengkapAttribute(): string
     {
-        return $this->user?->name ?? $this->nama_mitra ?? '-';
+        return filled($this->nama_mitra) ? $this->nama_mitra : ($this->user?->name ?? '-');
     }
 }
