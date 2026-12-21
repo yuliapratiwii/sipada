@@ -148,10 +148,10 @@ class SuratKeluarResource extends Resource
                             ->maxLength(120),
 
                         Textarea::make('perihal')
-                            ->label('Perihal / Isi Surat')
+                            ->label('Perihal')
                             ->live(onBlur: true)
                             ->required()
-                            ->rows(3),
+                            ->rows(2),
 
                         Toggle::make('buat_dokumen')
                             ->label('Sekalian Generate Dokumen Surat (Cetak PDF / Unduh Word)')
@@ -204,7 +204,7 @@ class SuratKeluarResource extends Resource
                                     ->label('Isi Surat')
                                     ->live(onBlur: true)
                                     ->default(fn () => SuratKeluar::defaultIsiUntukJenis('Surat Undangan'))
-                                    ->rows(6)
+                                    ->rows(10)
                                     ->helperText(fn ($get) => $get('jenis') === 'Nota Dinas'
                                         ? 'Format Nota Dinas: header BPS, NOMOR, Yth., Dari, Hal, Tanggal, dan TTD kanan otomatis disusun.'
                                         : 'Paragraf Kop BPS, komitmen WBK/WBBM BerAKHLAK, dan penutup otomatis ditambahkan.')
