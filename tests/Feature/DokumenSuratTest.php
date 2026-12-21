@@ -126,13 +126,12 @@ test('cetak, pdf, dan word SPD peserta menghasilkan dokumen Surat Perjalanan Din
         'angkutan' => 'Kendaraan Umum',
         'tanggal_mulai' => '2026-12-14',
         'tanggal_selesai' => '2026-12-18',
-        'peserta' => [
-            [
-                'tipe' => 'pegawai',
-                'user_id' => $pegawai->id,
-                'golongan' => 'III/b',
-                'jabatan' => 'Statistisi Ahli Pertama',
-            ],
+    ], [
+        [
+            'tipe' => 'pegawai',
+            'user_id' => $pegawai->id,
+            'golongan' => 'III/b',
+            'jabatan' => 'Statistisi Ahli Pertama',
         ],
     ], $pegawai->id);
 
