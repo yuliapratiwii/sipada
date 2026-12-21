@@ -7,11 +7,15 @@ use App\Filament\Resources\SuratTugasResource\Pages\EditSuratTugas;
 use App\Filament\Resources\SuratTugasResource\Pages\ListSuratTugas;
 use App\Filament\Resources\SuratTugasResource\Pages\ViewSuratTugas;
 use App\Models\KodeArsip;
+use App\Models\SuratKeluar;
 use App\Models\SuratTugas;
 use App\Models\SuratTugasPeserta;
 use App\Models\UrutanNomor;
 use App\Models\User;
 use App\Services\PenomoranService;
+use App\Services\SpdDocxService;
+use App\Services\SuratTugasDocxService;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -21,9 +25,11 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -244,6 +250,55 @@ class SuratTugasResource extends Resource
                                 TextInput::make('jabatan')->label('Jabatan')->default('Statistisi')->maxLength(120),
                             ]),
                         ]),
+
+                    Actions::make([
+                        Action::make('preview_surat_tugas_modal')
+                            ->label('Pratinjau Draf Surat Tugas (A4)')
+                            ->icon(Heroicon::OutlinedEye)
+                            ->color('primary')
+                            ->modalHeading('Pratinjau Draf Surat Tugas (A4)')
+                            ->modalDescription('Ini adalah pratinjau draf Surat Tugas. Klik "Buat" untuk mengunci nomor resmi lalu mencetak atau mengunduh PDF / Word.')
+                            ->modalWidth(Width::Screen)
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Tutup')
+                            ->modalContent(function ($get) {
+                                $st = static::buildPreviewSuratTugas($get);
+                                $data = SuratTugasDocxService::prepareData($st);
+                                $data['isPreview'] = true;
+                                $html = view('surat-tugas.cetak', $data)->render();
+
+                                return new HtmlString(
+                                    '<iframe srcdoc="' . e($html) . '" ' .
+                                    'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                                );
+                            }),
+
+                        Action::make('preview_spd_modal')
+                            ->label('Pratinjau Draf SPD (A4)')
+                            ->icon(Heroicon::OutlinedDocumentText)
+                            ->color('info')
+                            ->modalHeading('Pratinjau Draf SPD (A4)')
+                            ->modalDescription('Ini adalah pratinjau draf SPD untuk peserta pegawai pertama. Klik "Buat" untuk menerbitkan nomor SPD resmi lalu mencetak atau mengunduh PDF / Word.')
+                            ->modalWidth(Width::Screen)
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Tutup')
+                            ->modalContent(function ($get) {
+                                $st = static::buildPreviewSuratTugas($get);
+                                $pegawaiPeserta = $st->peserta->first(fn ($p) => filled($p->nomor_spd)) ?? $st->peserta->first();
+                                if (! $pegawaiPeserta) {
+                                    $pegawaiPeserta = new SuratTugasPeserta(['nama_mitra' => 'Pegawai', 'nomor_spd' => '-']);
+                                    $pegawaiPeserta->setRelation('suratTugas', $st);
+                                }
+                                $data = SpdDocxService::prepareData($pegawaiPeserta);
+                                $data['isPreview'] = true;
+                                $html = view('spd.cetak', $data)->render();
+
+                                return new HtmlString(
+                                    '<iframe srcdoc="' . e($html) . '" ' .
+                                    'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                                );
+                            }),
+                    ]),
                 ]),
 
             // Form saat EDIT (edit 1 baris peserta & nomor SPD-nya)
@@ -382,6 +437,55 @@ class SuratTugasResource extends Resource
                 ViewAction::make()->label('Detail'),
                 EditAction::make()->label('Edit SPD'),
             ]);
+    }
+
+    public static function buildPreviewSuratTugas(callable $get): SuratTugas
+    {
+        $kode = $get('kode_arsip') ?: 'KP.650';
+        $tgl = $get('tanggal_surat') ? \Carbon\Carbon::parse($get('tanggal_surat')) : now();
+        $svc = app(PenomoranService::class);
+        $nomorSt = $svc->pratinjauFormat('Surat Tugas', $kode, $tgl->year);
+        $nomorSpd = $svc->pratinjauSpd($kode, $tgl->year);
+
+        $st = new SuratTugas([
+            'tanggal_surat' => $tgl,
+            'jenis' => $get('jenis') ?: 'Perjadin Organik Dalam Kota',
+            'sumber_anggaran' => $get('sumber_anggaran') ?: 'DIPA',
+            'mak' => $get('mak') ?: '-',
+            'menimbang' => $get('menimbang'),
+            'tugas' => $get('tugas') ?: '-',
+            'tujuan' => $get('tujuan') ?: '-',
+            'tempat_berangkat' => $get('tempat_berangkat') ?: 'Kota Lubuk Linggau',
+            'tempat_kembali' => $get('tempat_kembali') ?: 'Kota Lubuk Linggau',
+            'angkutan' => $get('angkutan') ?: 'Kendaraan Umum',
+            'tanggal_mulai' => $get('tanggal_mulai') ?: $tgl,
+            'tanggal_selesai' => $get('tanggal_selesai') ?: $tgl,
+        ]);
+
+        $sk = new SuratKeluar(['nomor_lengkap' => $nomorSt]);
+        $st->setRelation('suratKeluar', $sk);
+
+        $pesertaCollection = collect($get('peserta_list') ?? [])->map(function (array $row) use ($st, $nomorSpd) {
+            $isPegawai = ($row['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI';
+            $p = new SuratTugasPeserta([
+                'user_id' => $row['user_id'] ?? null,
+                'nama_mitra' => $row['nama_mitra'] ?? 'Peserta',
+                'nip' => $row['nip'] ?? null,
+                'golongan' => $row['golongan'] ?? null,
+                'jabatan' => $row['jabatan'] ?? null,
+                'nomor_spd' => $isPegawai ? $nomorSpd : null,
+            ]);
+            if (! empty($row['user_id']) && ($u = User::find($row['user_id']))) {
+                $p->setRelation('user', $u);
+            }
+            $p->setRelation('suratTugas', $st);
+
+            return $p;
+        });
+
+        $st->setRelation('peserta', $pesertaCollection);
+
+        return $st;
     }
 
     public static function getPages(): array

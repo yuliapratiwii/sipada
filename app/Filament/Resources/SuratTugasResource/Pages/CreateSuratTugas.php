@@ -7,6 +7,7 @@ use App\Services\PenomoranService;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class CreateSuratTugas extends CreateRecord
 {
@@ -37,8 +38,17 @@ class CreateSuratTugas extends CreateRecord
             ->body('Setiap peserta telah dicatat pada barisnya masing-masing.');
     }
 
+    protected function onValidationError(ValidationException $exception): void
+    {
+        Notification::make()
+            ->warning()
+            ->title('Kolom wajib belum diisi')
+            ->body('Silakan lengkapi semua kolom bertanda (*) terlebih dahulu sebelum menyimpan Surat Tugas & SPD.')
+            ->send();
+    }
+
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index');
+        return $this->getResource()::getUrl('view', ['record' => $this->record]);
     }
 }

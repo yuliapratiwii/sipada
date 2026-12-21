@@ -88,9 +88,13 @@
             <button type="button" class="zoom-btn" onclick="sipadaZoom(0.1)">+</button>
         </div>
         <div class="toolbar-actions">
-            <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print</button>
-            <a href="{{ route('surat-tugas.pdf', $st) }}" class="btn btn-outline">Unduh PDF</a>
-            <a href="{{ route('surat-tugas.docx', $st) }}" class="btn btn-outline">Unduh Word (.docx)</a>
+            @if (!($isPreview ?? false) && $st->exists)
+                <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print</button>
+                <a href="{{ route('surat-tugas.pdf', $st) }}" class="btn btn-outline">Unduh PDF</a>
+                <a href="{{ route('surat-tugas.docx', $st) }}" class="btn btn-outline">Unduh Word (.docx)</a>
+            @else
+                <span class="badge-a4">DRAF</span>
+            @endif
         </div>
     </div>
 

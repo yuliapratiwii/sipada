@@ -93,12 +93,16 @@
             <button type="button" class="zoom-btn" onclick="sipadaZoom(0.1)">+</button>
         </div>
         <div class="toolbar-actions">
-            <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print</button>
-            <a href="{{ route('spd.pdf', $peserta) }}" class="btn btn-outline">Unduh PDF</a>
-            <a href="{{ route('spd.docx', $peserta) }}" class="btn btn-outline">Unduh Word (.docx)</a>
-            @unless (request()->boolean('embed'))
-                <a href="{{ url('/admin/surat-tugas/' . $peserta->id) }}" class="btn btn-outline">Kembali</a>
-            @endunless
+            @if (!($isPreview ?? false) && $peserta->exists)
+                <button type="button" class="btn btn-white" onclick="sipadaPrint()">Print</button>
+                <a href="{{ route('spd.pdf', $peserta) }}" class="btn btn-outline">Unduh PDF</a>
+                <a href="{{ route('spd.docx', $peserta) }}" class="btn btn-outline">Unduh Word (.docx)</a>
+                @unless (request()->boolean('embed'))
+                    <a href="{{ url('/admin/surat-tugas/' . $peserta->id) }}" class="btn btn-outline">Kembali</a>
+                @endunless
+            @else
+                <span class="badge-a4">DRAF</span>
+            @endif
         </div>
     </div>
 
