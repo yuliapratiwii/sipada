@@ -127,7 +127,7 @@ class SuratTugasDocxService
                 $ck->addText($p->jabatan, ['size' => 10.5], ['spaceAfter' => 60]);
             }
         } else {
-            foreach ($d['pesertaList'] as $idx => $p) {
+            foreach ($d['pesertaList']->values() as $idx => $p) {
                 $jab = filled($p->jabatan) ? " — {$p->jabatan}" : '';
                 $ck->addText(($idx + 1) . '. ' . $p->nama_lengkap . $jab, ['size' => 10.5], ['spaceAfter' => 30]);
             }

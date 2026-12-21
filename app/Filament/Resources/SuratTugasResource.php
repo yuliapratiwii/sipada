@@ -465,7 +465,7 @@ class SuratTugasResource extends Resource
         $sk = new SuratKeluar(['nomor_lengkap' => $nomorSt]);
         $st->setRelation('suratKeluar', $sk);
 
-        $pesertaCollection = collect($get('peserta_list') ?? [])->map(function (array $row) use ($st, $nomorSpd) {
+        $pesertaCollection = collect($get('peserta_list') ?? [])->values()->map(function (array $row) use ($st, $nomorSpd) {
             $isPegawai = ($row['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI';
             $p = new SuratTugasPeserta([
                 'user_id' => $row['user_id'] ?? null,

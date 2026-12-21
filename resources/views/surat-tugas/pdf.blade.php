@@ -79,8 +79,8 @@
                         <div>{{ $p->jabatan }}</div>
                     @endif
                 @else
-                    @foreach ($pesertaList as $idx => $p)
-                        <div>{{ $idx + 1 }}. {{ $p->nama_lengkap }}{{ filled($p->jabatan) ? ' — ' . $p->jabatan : '' }}</div>
+                    @foreach ($pesertaList as $p)
+                        <div>{{ $loop->iteration }}. {{ $p->nama_lengkap }}{{ filled($p->jabatan) ? ' — ' . $p->jabatan : '' }}</div>
                     @endforeach
                 @endif
             </td>
