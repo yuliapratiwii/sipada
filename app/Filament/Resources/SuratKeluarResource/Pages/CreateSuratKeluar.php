@@ -7,6 +7,7 @@ use App\Services\PenomoranService;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class CreateSuratKeluar extends CreateRecord
 {
@@ -29,6 +30,15 @@ class CreateSuratKeluar extends CreateRecord
             ->success()
             ->title('Nomor Surat Berhasil Diterbitkan!')
             ->body('Nomor: ' . $this->record->nomor_lengkap);
+    }
+
+    protected function onValidationError(ValidationException $exception): void
+    {
+        Notification::make()
+            ->warning()
+            ->title('Kolom wajib belum diisi')
+            ->body('Silakan lengkapi semua kolom bertanda (*) terlebih dahulu sebelum menerbitkan nomor surat.')
+            ->send();
     }
 
     protected function getRedirectUrl(): string
