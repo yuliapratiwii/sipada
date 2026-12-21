@@ -4,6 +4,7 @@ namespace App\Filament\Resources\SuratTugasResource\Pages;
 
 use App\Filament\Resources\SuratTugasResource;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
@@ -19,47 +20,53 @@ class ViewSuratTugas extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('print_surat_tugas')
-                ->label('Print Surat Tugas')
-                ->icon(Heroicon::OutlinedPrinter)
-                ->color('primary')
-                ->visible(fn () => (bool) $this->record->surat_tugas_id)
-                ->url(fn () => route('surat-tugas.cetak', ['suratTugas' => $this->record->surat_tugas_id, 'print' => 1]), true),
-
-            Action::make('pdf_surat_tugas')
-                ->label('PDF Surat Tugas')
+            ActionGroup::make([
+                Action::make('preview_surat_tugas')
+                    ->label('Pratinjau A4')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->url(fn () => route('surat-tugas.cetak', $this->record->surat_tugas_id), true),
+                Action::make('print_surat_tugas')
+                    ->label('Print Surat Tugas')
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->url(fn () => route('surat-tugas.cetak', ['suratTugas' => $this->record->surat_tugas_id, 'print' => 1]), true),
+                Action::make('pdf_surat_tugas')
+                    ->label('Download PDF')
+                    ->icon(Heroicon::OutlinedDocumentText)
+                    ->url(fn () => route('surat-tugas.pdf', $this->record->surat_tugas_id), true),
+                Action::make('docx_surat_tugas')
+                    ->label('Download Word (.docx)')
+                    ->icon(Heroicon::OutlinedDocumentArrowDown)
+                    ->url(fn () => route('surat-tugas.docx', $this->record->surat_tugas_id), true),
+            ])
+                ->label('Surat Tugas')
                 ->icon(Heroicon::OutlinedDocumentText)
-                ->color('gray')
-                ->visible(fn () => (bool) $this->record->surat_tugas_id)
-                ->url(fn () => route('surat-tugas.pdf', $this->record->surat_tugas_id), true),
+                ->color('primary')
+                ->button()
+                ->visible(fn () => (bool) $this->record->surat_tugas_id),
 
-            Action::make('docx_surat_tugas')
-                ->label('Word Surat Tugas')
+            ActionGroup::make([
+                Action::make('preview_spd')
+                    ->label('Pratinjau A4')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->url(fn () => route('spd.cetak', $this->record), true),
+                Action::make('print_spd')
+                    ->label('Print SPD')
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->url(fn () => route('spd.cetak', ['peserta' => $this->record, 'print' => 1]), true),
+                Action::make('pdf_spd')
+                    ->label('Download PDF')
+                    ->icon(Heroicon::OutlinedDocumentText)
+                    ->url(fn () => route('spd.pdf', $this->record), true),
+                Action::make('docx_spd')
+                    ->label('Download Word (.docx)')
+                    ->icon(Heroicon::OutlinedDocumentArrowDown)
+                    ->url(fn () => route('spd.docx', $this->record), true),
+            ])
+                ->label('SPD')
                 ->icon(Heroicon::OutlinedDocumentArrowDown)
                 ->color('info')
-                ->visible(fn () => (bool) $this->record->surat_tugas_id)
-                ->url(fn () => route('surat-tugas.docx', $this->record->surat_tugas_id), true),
-
-            Action::make('print_spd')
-                ->label('Print SPD')
-                ->icon(Heroicon::OutlinedPrinter)
-                ->color('primary')
-                ->visible(fn () => filled($this->record->nomor_spd))
-                ->url(fn () => route('spd.cetak', ['peserta' => $this->record, 'print' => 1]), true),
-
-            Action::make('pdf_spd')
-                ->label('PDF SPD')
-                ->icon(Heroicon::OutlinedDocumentText)
-                ->color('gray')
-                ->visible(fn () => filled($this->record->nomor_spd))
-                ->url(fn () => route('spd.pdf', $this->record), true),
-
-            Action::make('docx_spd')
-                ->label('Word SPD')
-                ->icon(Heroicon::OutlinedDocumentArrowDown)
-                ->color('info')
-                ->visible(fn () => filled($this->record->nomor_spd))
-                ->url(fn () => route('spd.docx', $this->record), true),
+                ->button()
+                ->visible(fn () => filled($this->record->nomor_spd)),
 
             EditAction::make()->label('Edit Peserta & SPD'),
         ];
@@ -111,23 +118,28 @@ class ViewSuratTugas extends ViewRecord
 
             Section::make('Pratinjau Dokumen Surat Tugas (A4)')
                 ->columnSpanFull()
+                ->collapsible()
+                ->collapsed()
                 ->visible(fn ($record) => (bool) $record->surat_tugas_id)
                 ->headerActions([
-                    Action::make('print_st_section')
-                        ->label('Print')
-                        ->icon(Heroicon::OutlinedPrinter)
-                        ->color('primary')
-                        ->url(fn ($record) => route('surat-tugas.cetak', ['suratTugas' => $record->surat_tugas_id, 'print' => 1]), true),
-                    Action::make('pdf_st_section')
-                        ->label('Download PDF')
-                        ->icon(Heroicon::OutlinedDocumentText)
-                        ->color('gray')
-                        ->url(fn ($record) => route('surat-tugas.pdf', $record->surat_tugas_id), true),
-                    Action::make('docx_st_section')
-                        ->label('Download Word')
-                        ->icon(Heroicon::OutlinedDocumentArrowDown)
-                        ->color('info')
-                        ->url(fn ($record) => route('surat-tugas.docx', $record->surat_tugas_id), true),
+                    ActionGroup::make([
+                        Action::make('print_st_section')
+                            ->label('Print')
+                            ->icon(Heroicon::OutlinedPrinter)
+                            ->url(fn ($record) => route('surat-tugas.cetak', ['suratTugas' => $record->surat_tugas_id, 'print' => 1]), true),
+                        Action::make('pdf_st_section')
+                            ->label('Download PDF')
+                            ->icon(Heroicon::OutlinedDocumentText)
+                            ->url(fn ($record) => route('surat-tugas.pdf', $record->surat_tugas_id), true),
+                        Action::make('docx_st_section')
+                            ->label('Download Word')
+                            ->icon(Heroicon::OutlinedDocumentArrowDown)
+                            ->url(fn ($record) => route('surat-tugas.docx', $record->surat_tugas_id), true),
+                    ])
+                        ->label('Unduh / Print')
+                        ->icon(Heroicon::OutlinedArrowDownTray)
+                        ->button()
+                        ->color('gray'),
                 ])
                 ->schema([
                     TextEntry::make('preview_surat_tugas')
@@ -140,23 +152,28 @@ class ViewSuratTugas extends ViewRecord
 
             Section::make('Pratinjau Dokumen SPD (A4)')
                 ->columnSpanFull()
+                ->collapsible()
+                ->collapsed()
                 ->visible(fn ($record) => filled($record->nomor_spd))
                 ->headerActions([
-                    Action::make('print_spd_section')
-                        ->label('Print')
-                        ->icon(Heroicon::OutlinedPrinter)
-                        ->color('primary')
-                        ->url(fn ($record) => route('spd.cetak', ['peserta' => $record, 'print' => 1]), true),
-                    Action::make('pdf_spd_section')
-                        ->label('Download PDF')
-                        ->icon(Heroicon::OutlinedDocumentText)
-                        ->color('gray')
-                        ->url(fn ($record) => route('spd.pdf', $record), true),
-                    Action::make('docx_spd_section')
-                        ->label('Download Word')
-                        ->icon(Heroicon::OutlinedDocumentArrowDown)
-                        ->color('info')
-                        ->url(fn ($record) => route('spd.docx', $record), true),
+                    ActionGroup::make([
+                        Action::make('print_spd_section')
+                            ->label('Print')
+                            ->icon(Heroicon::OutlinedPrinter)
+                            ->url(fn ($record) => route('spd.cetak', ['peserta' => $record, 'print' => 1]), true),
+                        Action::make('pdf_spd_section')
+                            ->label('Download PDF')
+                            ->icon(Heroicon::OutlinedDocumentText)
+                            ->url(fn ($record) => route('spd.pdf', $record), true),
+                        Action::make('docx_spd_section')
+                            ->label('Download Word')
+                            ->icon(Heroicon::OutlinedDocumentArrowDown)
+                            ->url(fn ($record) => route('spd.docx', $record), true),
+                    ])
+                        ->label('Unduh / Print')
+                        ->icon(Heroicon::OutlinedArrowDownTray)
+                        ->button()
+                        ->color('gray'),
                 ])
                 ->schema([
                     TextEntry::make('preview_spd')
