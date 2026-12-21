@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\SpdDokumenController;
 use App\Http\Controllers\SuratKeluarDokumenController;
+use App\Http\Controllers\SuratTugasDokumenController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -23,6 +24,13 @@ Route::middleware('auth')->group(function () {
         ->name('spd.pdf');
     Route::get('/spd/{peserta}/docx', [SpdDokumenController::class, 'docx'])
         ->name('spd.docx');
+
+    Route::get('/surat-tugas/{suratTugas}/cetak', [SuratTugasDokumenController::class, 'cetak'])
+        ->name('surat-tugas.cetak');
+    Route::get('/surat-tugas/{suratTugas}/pdf', [SuratTugasDokumenController::class, 'pdf'])
+        ->name('surat-tugas.pdf');
+    Route::get('/surat-tugas/{suratTugas}/docx', [SuratTugasDokumenController::class, 'docx'])
+        ->name('surat-tugas.docx');
 
     Route::get('/uploads/{path}', function (string $path) {
         $clean = ltrim(str_replace('..', '', $path), '/');

@@ -153,4 +153,19 @@ test('cetak, pdf, dan word SPD peserta menghasilkan dokumen Surat Perjalanan Din
     $pdf = $this->get(route('spd.pdf', $peserta));
     $pdf->assertOk();
     expect(substr((string) $pdf->getContent(), 0, 4))->toBe('%PDF');
+
+    $stCetak = $this->get(route('surat-tugas.cetak', $st));
+    $stCetak->assertOk();
+    $stCetak->assertSee('SURAT TUGAS');
+    $stCetak->assertSee($st->suratKeluar->nomor_lengkap);
+    $stCetak->assertSee('Memberi Tugas');
+    $stCetak->assertSee('Uray Naviandi');
+
+    $stDocx = $this->get(route('surat-tugas.docx', $st));
+    $stDocx->assertOk();
+    expect(substr($stDocx->baseResponse->getFile()->getContent(), 0, 2))->toBe('PK');
+
+    $stPdf = $this->get(route('surat-tugas.pdf', $st));
+    $stPdf->assertOk();
+    expect(substr((string) $stPdf->getContent(), 0, 4))->toBe('%PDF');
 });

@@ -19,6 +19,27 @@ class ViewSuratTugas extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('print_surat_tugas')
+                ->label('Print Surat Tugas')
+                ->icon(Heroicon::OutlinedPrinter)
+                ->color('primary')
+                ->visible(fn () => (bool) $this->record->surat_tugas_id)
+                ->url(fn () => route('surat-tugas.cetak', ['suratTugas' => $this->record->surat_tugas_id, 'print' => 1]), true),
+
+            Action::make('pdf_surat_tugas')
+                ->label('PDF Surat Tugas')
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('gray')
+                ->visible(fn () => (bool) $this->record->surat_tugas_id)
+                ->url(fn () => route('surat-tugas.pdf', $this->record->surat_tugas_id), true),
+
+            Action::make('docx_surat_tugas')
+                ->label('Word Surat Tugas')
+                ->icon(Heroicon::OutlinedDocumentArrowDown)
+                ->color('info')
+                ->visible(fn () => (bool) $this->record->surat_tugas_id)
+                ->url(fn () => route('surat-tugas.docx', $this->record->surat_tugas_id), true),
+
             Action::make('print_spd')
                 ->label('Print SPD')
                 ->icon(Heroicon::OutlinedPrinter)
@@ -27,14 +48,14 @@ class ViewSuratTugas extends ViewRecord
                 ->url(fn () => route('spd.cetak', ['peserta' => $this->record, 'print' => 1]), true),
 
             Action::make('pdf_spd')
-                ->label('Download PDF')
+                ->label('PDF SPD')
                 ->icon(Heroicon::OutlinedDocumentText)
                 ->color('gray')
                 ->visible(fn () => filled($this->record->nomor_spd))
                 ->url(fn () => route('spd.pdf', $this->record), true),
 
             Action::make('docx_spd')
-                ->label('Download Word')
+                ->label('Word SPD')
                 ->icon(Heroicon::OutlinedDocumentArrowDown)
                 ->color('info')
                 ->visible(fn () => filled($this->record->nomor_spd))
@@ -86,6 +107,35 @@ class ViewSuratTugas extends ViewRecord
                     TextEntry::make('suratTugas.tanggal_selesai')->label('Tanggal Selesai')->date('d M Y'),
                     TextEntry::make('suratTugas.tugas')->label('Uraian Tugas')->columnSpan(3),
                     TextEntry::make('suratTugas.tujuan')->label('Tujuan')->columnSpan(3),
+                ]),
+
+            Section::make('Pratinjau Dokumen Surat Tugas (A4)')
+                ->columnSpanFull()
+                ->visible(fn ($record) => (bool) $record->surat_tugas_id)
+                ->headerActions([
+                    Action::make('print_st_section')
+                        ->label('Print')
+                        ->icon(Heroicon::OutlinedPrinter)
+                        ->color('primary')
+                        ->url(fn ($record) => route('surat-tugas.cetak', ['suratTugas' => $record->surat_tugas_id, 'print' => 1]), true),
+                    Action::make('pdf_st_section')
+                        ->label('Download PDF')
+                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->color('gray')
+                        ->url(fn ($record) => route('surat-tugas.pdf', $record->surat_tugas_id), true),
+                    Action::make('docx_st_section')
+                        ->label('Download Word')
+                        ->icon(Heroicon::OutlinedDocumentArrowDown)
+                        ->color('info')
+                        ->url(fn ($record) => route('surat-tugas.docx', $record->surat_tugas_id), true),
+                ])
+                ->schema([
+                    TextEntry::make('preview_surat_tugas')
+                        ->label('')
+                        ->state(fn ($record) => new HtmlString(
+                            '<iframe src="' . e(route('surat-tugas.cetak', ['suratTugas' => $record->surat_tugas_id, 'embed' => 1])) . '" ' .
+                            'style="width:100%; height:920px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                        )),
                 ]),
 
             Section::make('Pratinjau Dokumen SPD (A4)')
