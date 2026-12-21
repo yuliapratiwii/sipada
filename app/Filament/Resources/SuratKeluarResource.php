@@ -79,10 +79,20 @@ class SuratKeluarResource extends Resource
                                     return array_merge($base, $existing);
                                 })
                                 ->getOptionLabelUsing(fn (?string $value) => $value)
+                                ->createOptionForm([
+                                    TextInput::make('jenis_baru')
+                                        ->label('Nama Jenis / Kategori Surat Baru')
+                                        ->placeholder('mis. Surat Edaran')
+                                        ->required()
+                                        ->maxLength(60),
+                                ])
+                                ->createOptionUsing(fn (array $data): string => trim((string) $data['jenis_baru']))
                                 ->required()
                                 ->live()
                                 ->afterStateUpdated(function (?string $state, $set, $get) {
-                                    if (blank($get('isi_surat'))) {
+                                    if (! SuratKeluar::hasDokumenTemplate($state)) {
+                                        $set('buat_dokumen', false);
+                                    } elseif (blank($get('isi_surat'))) {
                                         $set('isi_surat', SuratKeluar::defaultIsiUntukJenis($state));
                                     }
                                 })
@@ -156,12 +166,22 @@ class SuratKeluarResource extends Resource
                         Toggle::make('buat_dokumen')
                             ->label('Sekalian Generate Dokumen Surat (Cetak PDF / Unduh Word)')
                             ->helperText('Matikan jika hanya ingin mengambil nomor surat saja (buat surat manual).')
+                            ->visible(fn ($get) => SuratKeluar::hasDokumenTemplate($get('jenis')))
                             ->default(false)
                             ->live()
                             ->dehydrated(false),
 
+                        Placeholder::make('peringatan_tanpa_template')
+                            ->label('')
+                            ->visible(fn ($get) => filled($get('jenis')) && ! SuratKeluar::hasDokumenTemplate($get('jenis')))
+                            ->content(fn ($get) => new HtmlString(
+                                '<div class="p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-200 text-sm">' .
+                                '<strong>Template belum tersedia:</strong> Jenis surat <strong>' . e($get('jenis')) . '</strong> belum memiliki template generate otomatis. Silakan terbitkan nomor terlebih dahulu lalu buat dokumennya secara manual.' .
+                                '</div>'
+                            )),
+
                         Section::make('Konten Dokumen Surat (Untuk Cetak PDF / Unduh Word)')
-                            ->visible(fn ($get) => (bool) $get('buat_dokumen'))
+                            ->visible(fn ($get) => (bool) $get('buat_dokumen') && SuratKeluar::hasDokumenTemplate($get('jenis')))
                             ->columns(2)
                             ->schema([
                                 Select::make('sifat')

@@ -27,6 +27,19 @@ class SuratKeluar extends Model
         'Lainnya' => 'Lainnya',
     ];
 
+    public const JENIS_DENGAN_TEMPLATE = [
+        'Surat Undangan',
+        'Surat Permohonan',
+        'Surat Peminjaman',
+        'Nota Dinas',
+        'Lainnya',
+    ];
+
+    public static function hasDokumenTemplate(?string $jenis): bool
+    {
+        return in_array($jenis, self::JENIS_DENGAN_TEMPLATE, true);
+    }
+
     protected $fillable = [
         'jenis',
         'jenis_urutan',
