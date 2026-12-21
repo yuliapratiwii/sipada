@@ -138,12 +138,6 @@ class SuratKeluarResource extends Resource
                                     return $kode;
                                 }),
 
-                        TextInput::make('alamat_tujuan')
-                            ->label('Alamat / Tujuan Surat')
-                            ->live(onBlur: true)
-                            ->required()
-                            ->maxLength(500),
-
                         TextInput::make('penyusun_nama')
                             ->label('Nama Penyusun / Pemohon Nomor')
                             ->live(onBlur: true)
@@ -188,6 +182,15 @@ class SuratKeluarResource extends Resource
                                     ->hidden(fn ($get) => $get('jenis') === 'Nota Dinas')
                                     ->default('-')
                                     ->maxLength(100),
+
+                                TextInput::make('alamat_tujuan')
+                                    ->label('Alamat / Tujuan Surat (Yth.)')
+                                    ->placeholder('mis. Kepala Dinas Kominfo Kota Lubuklinggau')
+                                    ->helperText('Tidak perlu mengetik "Yth." lagi — otomatis ditambahkan di bagian Yth. surat.')
+                                    ->live(onBlur: true)
+                                    ->required(fn ($get) => (bool) $get('buat_dokumen'))
+                                    ->maxLength(500)
+                                    ->columnSpan(2),
 
                                 TextInput::make('tempat_tujuan')
                                     ->label('Tempat Tujuan (di bawah Yth.)')
