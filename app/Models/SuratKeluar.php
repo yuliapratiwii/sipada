@@ -93,6 +93,7 @@ class SuratKeluar extends Model
             'Surat Undangan' => "Dengan hormat,\n\nSehubungan dengan akan dilaksanakannya kegiatan dimaksud, bersama ini kami mengundang Bapak/Ibu untuk berkenan hadir pada:\n\nHari / Tanggal : ...\nWaktu          : ... WIB s.d. selesai\nTempat         : ...\nAcara          : ...",
             'Surat Permohonan' => "Dengan hormat,\n\nSehubungan dengan pelaksanaan kegiatan statistik pada BPS Kota Lubuklinggau, bersama ini kami mengajukan permohonan ...",
             'Surat Peminjaman' => "Dengan hormat,\n\nSehubungan dengan akan dilaksanakannya kegiatan ..., bersama ini kami mengajukan permohonan peminjaman ... pada tanggal ...",
+            'Nota Dinas' => "Menindaklanjuti ..., bersama ini disampaikan beberapa hal sebagai berikut:\n\n1. ...\n2. ...\n\nDemikian disampaikan, terima kasih atas perhatian dan kerja samanya.",
             default => "Dengan hormat,\n\nSehubungan dengan ..., bersama ini kami sampaikan bahwa ...",
         };
     }

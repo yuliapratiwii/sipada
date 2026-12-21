@@ -123,7 +123,62 @@
         }
     </style>
 </head>
-<body>
+<body style="{{ ($surat->jenis === 'Nota Dinas') ? 'font-family: Arial, Helvetica, sans-serif;' : '' }}">
+    @php
+        $tgl = $surat->tanggal_surat
+            ? \Carbon\Carbon::parse($surat->tanggal_surat)->locale('id')->translatedFormat('j F Y')
+            : now()->locale('id')->translatedFormat('j F Y');
+        $isi = trim((string) ($surat->isi_surat ?: \App\Models\SuratKeluar::defaultIsiUntukJenis($surat->jenis ?? 'Surat Undangan')));
+        $tembusanList = array_values(array_filter(
+            array_map('trim', preg_split('/\r?\n/', (string) ($surat->tembusan ?? ''))),
+            fn ($l) => $l !== ''
+        ));
+    @endphp
+
+    @if ($surat->jenis === 'Nota Dinas')
+        <div style="text-align: center; font-size: 13pt; line-height: 1.35; margin-bottom: 18px;">
+            <div>BADAN PUSAT STATISTIK</div>
+            <div>KOTA LUBUK LINGGAU</div>
+        </div>
+        <div style="text-align: center; font-size: 11.5pt; line-height: 1.4; margin-bottom: 20px;">
+            <div>NOTA DINAS</div>
+            <div>NOMOR {{ $surat->nomor_lengkap }}</div>
+        </div>
+
+        <table class="meta-table" style="margin-bottom: 20px;">
+            <tr>
+                <td class="meta-label">Yth.</td>
+                <td class="meta-colon">:</td>
+                <td>{{ $surat->alamat_tujuan ?: '-' }}</td>
+            </tr>
+            <tr>
+                <td class="meta-label">Dari</td>
+                <td class="meta-colon">:</td>
+                <td>{{ $surat->penandatangan_jabatan ?: 'Kepala BPS Kota Lubuk Linggau' }}</td>
+            </tr>
+            <tr>
+                <td class="meta-label">Hal</td>
+                <td class="meta-colon">:</td>
+                <td>{{ $surat->perihal }}</td>
+            </tr>
+            <tr>
+                <td class="meta-label">Tanggal</td>
+                <td class="meta-colon">:</td>
+                <td>{{ $tgl }}</td>
+            </tr>
+        </table>
+
+        <div class="isi" style="margin-bottom: 24px;">{!! nl2br(e($isi)) !!}</div>
+
+        <table class="ttd-table">
+            <tr>
+                <td class="ttd-space"></td>
+            </tr>
+            <tr>
+                <td>{{ $surat->penandatangan_nama ?: 'Uray Naviandi, SST, M.Si.' }}</td>
+            </tr>
+        </table>
+    @else
     @if (file_exists(public_path('images/logo-berakhlak.png')) || file_exists(public_path('images/logo-bangga.png')))
         <div class="pdf-footer">
             @if (file_exists(public_path('images/logo-berakhlak.png')))
@@ -153,17 +208,6 @@
             </td>
         </tr>
     </table>
-
-    @php
-        $tgl = $surat->tanggal_surat
-            ? \Carbon\Carbon::parse($surat->tanggal_surat)->locale('id')->translatedFormat('d F Y')
-            : now()->locale('id')->translatedFormat('d F Y');
-        $isi = trim((string) ($surat->isi_surat ?: \App\Models\SuratKeluar::defaultIsiUntukJenis($surat->jenis ?? 'Surat Undangan')));
-        $tembusanList = array_values(array_filter(
-            array_map('trim', preg_split('/\r?\n/', (string) ($surat->tembusan ?? ''))),
-            fn ($l) => $l !== ''
-        ));
-    @endphp
 
     <table class="meta-wrap">
         <tr>
@@ -231,6 +275,7 @@
                 @endforeach
             </ol>
         </div>
+    @endif
     @endif
 </body>
 </html>

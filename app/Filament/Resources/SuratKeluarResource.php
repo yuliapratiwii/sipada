@@ -187,17 +187,20 @@ class SuratKeluarResource extends Resource
                                         'Rahasia' => 'Rahasia',
                                     ])
                                     ->live()
+                                    ->hidden(fn ($get) => $get('jenis') === 'Nota Dinas')
                                     ->default('Biasa'),
 
                                 TextInput::make('lampiran')
                                     ->label('Lampiran')
                                     ->live(onBlur: true)
+                                    ->hidden(fn ($get) => $get('jenis') === 'Nota Dinas')
                                     ->default('-')
                                     ->maxLength(100),
 
                                 TextInput::make('tempat_tujuan')
                                     ->label('Tempat Tujuan (di bawah Yth.)')
                                     ->live(onBlur: true)
+                                    ->hidden(fn ($get) => $get('jenis') === 'Nota Dinas')
                                     ->default('di tempat')
                                     ->maxLength(120)
                                     ->columnSpan(2),
@@ -207,11 +210,13 @@ class SuratKeluarResource extends Resource
                                     ->live(onBlur: true)
                                     ->default(fn () => SuratKeluar::defaultIsiUntukJenis('Surat Undangan'))
                                     ->rows(6)
-                                    ->helperText('Paragraf Kop BPS, komitmen WBK/WBBM BerAKHLAK, dan penutup otomatis ditambahkan.')
+                                    ->helperText(fn ($get) => $get('jenis') === 'Nota Dinas'
+                                        ? 'Format Nota Dinas: header BPS, NOMOR, Yth., Dari, Hal, Tanggal, dan TTD kanan otomatis disusun.'
+                                        : 'Paragraf Kop BPS, komitmen WBK/WBBM BerAKHLAK, dan penutup otomatis ditambahkan.')
                                     ->columnSpan(2),
 
                                 TextInput::make('penandatangan_jabatan')
-                                    ->label('Jabatan Penandatangan')
+                                    ->label(fn ($get) => $get('jenis') === 'Nota Dinas' ? 'Dari (Jabatan)' : 'Jabatan Penandatangan')
                                     ->live(onBlur: true)
                                     ->default('Kepala BPS Kota Lubuk Linggau')
                                     ->maxLength(120),
@@ -224,111 +229,29 @@ class SuratKeluarResource extends Resource
 
                                 Textarea::make('tembusan')
                                     ->label('Tembusan Yth. (1 baris per tujuan, opsional)')
+                                    ->hidden(fn ($get) => $get('jenis') === 'Nota Dinas')
                                     ->default("Walikota Lubuk Linggau\nKepala BPS Provinsi Sumatera Selatan (sebagai laporan)")
                                     ->rows(2)
                                     ->columnSpan(2),
 
                                 Actions::make([
                                     Action::make('preview_surat_modal')
-                                        ->label('Pratinjau (A4)')
+                                        ->label('Pratinjau Draf (A4)')
                                         ->icon(Heroicon::OutlinedEye)
                                         ->color('primary')
-                                        ->modalHeading('Pratinjau Dokumen Surat (A4)')
+                                        ->modalHeading('Pratinjau Draf Dokumen Surat (A4)')
+                                        ->modalDescription('Ini adalah pratinjau draf. Klik "Terbitkan Nomor" untuk mengunci nomor resmi lalu mengunduh PDF / Word atau mencetak.')
                                         ->modalWidth(Width::Screen)
                                         ->modalSubmitAction(false)
                                         ->modalCancelActionLabel('Tutup')
-                                        ->extraModalFooterActions([
-                                            Action::make('download_pdf_from_modal')
-                                                ->label('Download PDF')
-                                                ->icon(Heroicon::OutlinedDocumentText)
-                                                ->color('gray')
-                                                ->disabled(fn ($get) => ! static::isRequiredFieldsFilled($get))
-                                                ->tooltip(fn ($get) => static::isRequiredFieldsFilled($get) ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu')
-                                                ->action(function ($get) {
-                                                    if (! static::isRequiredFieldsFilled($get)) {
-                                                        Notification::make()->title('Lengkapi semua kolom wajib (*) terlebih dahulu')->danger()->send();
-
-                                                        return null;
-                                                    }
-                                                    $surat = static::buildPreviewSurat($get);
-                                                    $pdfBytes = Pdf::loadView('surat-keluar.pdf', ['surat' => $surat])->setPaper('a4')->output();
-
-                                                    return response()->streamDownload(fn () => print($pdfBytes), static::downloadFilename($surat, 'pdf'), [
-                                                        'Content-Type' => 'application/pdf',
-                                                    ]);
-                                                }),
-                                            Action::make('download_word_from_modal')
-                                                ->label('Download Word')
-                                                ->icon(Heroicon::OutlinedDocumentArrowDown)
-                                                ->color('info')
-                                                ->disabled(fn ($get) => ! static::isRequiredFieldsFilled($get))
-                                                ->tooltip(fn ($get) => static::isRequiredFieldsFilled($get) ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu')
-                                                ->action(function ($get) {
-                                                    if (! static::isRequiredFieldsFilled($get)) {
-                                                        Notification::make()->title('Lengkapi semua kolom wajib (*) terlebih dahulu')->danger()->send();
-
-                                                        return null;
-                                                    }
-                                                    $surat = static::buildPreviewSurat($get);
-                                                    $path = app(SuratKeluarDocxService::class)->generate($surat);
-
-                                                    return response()->download($path, static::downloadFilename($surat, 'docx'))->deleteFileAfterSend(true);
-                                                }),
-                                            Action::make('print_modal_preview')
-                                                ->label('Print')
-                                                ->icon(Heroicon::OutlinedPrinter)
-                                                ->color('primary')
-                                                ->extraAttributes([
-                                                    'type' => 'button',
-                                                    'x-on:click.prevent' => "const f = document.getElementById('sipada-live-preview-frame'); if (f) { const w = window.open('', '_blank'); if (w) { const raw = f.getAttribute('srcdoc') || ''; w.document.open(); w.document.write(raw.replace(/<script[\\s\\S]*?<\\/script>/gi, '')); w.document.close(); w.focus(); setTimeout(() => w.print(), 350); } }",
-                                                ]),
-                                        ])
                                         ->modalContent(function ($get) {
                                             $surat = static::buildPreviewSurat($get);
                                             $html = view('surat-keluar.cetak', ['surat' => $surat, 'isPreview' => true])->render();
 
                                             return new HtmlString(
                                                 '<iframe id="sipada-live-preview-frame" srcdoc="' . e($html) . '" ' .
-                                                'style="width:100%; height:calc(100vh - 200px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                                                'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
                                             );
-                                        }),
-
-                                    Action::make('download_pdf_draft')
-                                        ->label('Download PDF')
-                                        ->icon(Heroicon::OutlinedDocumentText)
-                                        ->color('gray')
-                                        ->disabled(fn ($get) => ! static::isRequiredFieldsFilled($get))
-                                        ->tooltip(fn ($get) => static::isRequiredFieldsFilled($get) ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu')
-                                        ->action(function ($get) {
-                                            if (! static::isRequiredFieldsFilled($get)) {
-                                                Notification::make()->title('Lengkapi semua kolom wajib (*) terlebih dahulu')->danger()->send();
-
-                                                return null;
-                                            }
-                                            $surat = static::buildPreviewSurat($get);
-                                            $pdfBytes = Pdf::loadView('surat-keluar.pdf', ['surat' => $surat])->setPaper('a4')->output();
-
-                                            return response()->streamDownload(fn () => print($pdfBytes), static::downloadFilename($surat, 'pdf'), [
-                                                'Content-Type' => 'application/pdf',
-                                            ]);
-                                        }),
-
-                                    Action::make('download_word_draft')
-                                        ->label('Download Word')
-                                        ->icon(Heroicon::OutlinedDocumentArrowDown)
-                                        ->color('info')
-                                        ->disabled(fn ($get) => ! static::isRequiredFieldsFilled($get))
-                                        ->tooltip(fn ($get) => static::isRequiredFieldsFilled($get) ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu')
-                                        ->action(function ($get) {
-                                            if (! static::isRequiredFieldsFilled($get)) {
-                                                Notification::make()->title('Lengkapi semua kolom wajib (*) terlebih dahulu')->danger()->send();
-
-                                                return null;
-                                            }
-                                            $surat = static::buildPreviewSurat($get);
-                                            $path = app(SuratKeluarDocxService::class)->generate($surat);
-
-                                            return response()->download($path, static::downloadFilename($surat, 'docx'))->deleteFileAfterSend(true);
                                         }),
                                 ])->columnSpan(2),
                             ]),

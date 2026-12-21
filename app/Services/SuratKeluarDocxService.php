@@ -11,6 +11,10 @@ class SuratKeluarDocxService
 {
     public function generate(SuratKeluar $surat): string
     {
+        if ($surat->jenis === 'Nota Dinas') {
+            return $this->generateNotaDinas($surat);
+        }
+
         $phpWord = new PhpWord();
         $phpWord->setDefaultFontName('Times New Roman');
         $phpWord->setDefaultFontSize(11);
@@ -144,6 +148,77 @@ class SuratKeluarDocxService
         }
 
         $tmp = tempnam(sys_get_temp_dir(), 'sipada_docx_') . '.docx';
+        IOFactory::createWriter($phpWord, 'Word2007')->save($tmp);
+
+        return $tmp;
+    }
+
+    protected function generateNotaDinas(SuratKeluar $surat): string
+    {
+        $phpWord = new PhpWord();
+        $phpWord->setDefaultFontName('Arial');
+        $phpWord->setDefaultFontSize(11);
+
+        $section = $phpWord->addSection([
+            'paperSize' => 'A4',
+            'marginTop' => 1134,
+            'marginBottom' => 1134,
+            'marginLeft' => 1247,
+            'marginRight' => 1247,
+        ]);
+
+        $noBorder = [
+            'borderTopSize' => 0, 'borderTopColor' => 'FFFFFF', 'borderTopStyle' => 'none',
+            'borderBottomSize' => 0, 'borderBottomColor' => 'FFFFFF', 'borderBottomStyle' => 'none',
+            'borderLeftSize' => 0, 'borderLeftColor' => 'FFFFFF', 'borderLeftStyle' => 'none',
+            'borderRightSize' => 0, 'borderRightColor' => 'FFFFFF', 'borderRightStyle' => 'none',
+            'borderInsideHSize' => 0, 'borderInsideHColor' => 'FFFFFF', 'borderInsideHStyle' => 'none',
+            'borderInsideVSize' => 0, 'borderInsideVColor' => 'FFFFFF', 'borderInsideVStyle' => 'none',
+        ];
+
+        $section->addText('BADAN PUSAT STATISTIK', ['size' => 13], ['alignment' => Jc::CENTER, 'spaceAfter' => 20]);
+        $section->addText('KOTA LUBUK LINGGAU', ['size' => 13], ['alignment' => Jc::CENTER, 'spaceAfter' => 240]);
+        $section->addText('NOTA DINAS', ['size' => 11], ['alignment' => Jc::CENTER, 'spaceAfter' => 20]);
+        $section->addText('NOMOR ' . $surat->nomor_lengkap, ['size' => 11], ['alignment' => Jc::CENTER, 'spaceAfter' => 280]);
+
+        $tglFormatted = $surat->tanggal_surat
+            ? $surat->tanggal_surat->locale('id')->translatedFormat('j F Y')
+            : now()->locale('id')->translatedFormat('j F Y');
+
+        $metaTable = $section->addTable(array_merge($noBorder, ['cellMargin' => 20]));
+        $rows = [
+            ['Yth.', ':', $surat->alamat_tujuan ?: '-'],
+            ['Dari', ':', $surat->penandatangan_jabatan ?: 'Kepala BPS Kota Lubuk Linggau'],
+            ['Hal', ':', $surat->perihal],
+            ['Tanggal', ':', $tglFormatted],
+        ];
+        foreach ($rows as [$label, $colon, $val]) {
+            $r = $metaTable->addRow();
+            $r->addCell(1300)->addText($label, ['size' => 11], ['spaceAfter' => 40]);
+            $r->addCell(250)->addText($colon, ['size' => 11], ['spaceAfter' => 40]);
+            $r->addCell(7800)->addText($val, ['size' => 11], ['spaceAfter' => 40]);
+        }
+
+        $section->addTextBreak(1);
+
+        $isi = trim((string) ($surat->isi_surat ?? ''));
+        if ($isi === '') {
+            $isi = SuratKeluar::defaultIsiUntukJenis('Nota Dinas');
+        }
+        foreach (preg_split('/\r?\n/', $isi) as $line) {
+            $section->addText($line, ['size' => 11], ['spaceAfter' => 80, 'alignment' => Jc::BOTH]);
+        }
+
+        $section->addTextBreak(2);
+
+        $ttdTable = $section->addTable($noBorder);
+        $ttdRow = $ttdTable->addRow();
+        $ttdRow->addCell(5300);
+        $ttdCell = $ttdRow->addCell(4050);
+        $ttdCell->addText('', ['size' => 11], ['spaceAfter' => 900]);
+        $ttdCell->addText($surat->penandatangan_nama ?: 'Uray Naviandi, SST, M.Si.', ['size' => 11], ['alignment' => Jc::CENTER, 'spaceAfter' => 0]);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'sipada_nd_') . '.docx';
         IOFactory::createWriter($phpWord, 'Word2007')->save($tmp);
 
         return $tmp;

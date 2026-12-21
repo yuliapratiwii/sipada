@@ -76,3 +76,82 @@ test('pratinjau surat keluar yang belum disimpan tidak melempar UrlGenerationExc
         ->not->toContain('sipadaPrint()')
         ->not->toContain('Unduh Word (.docx)');
 });
+
+test('cetak, pdf, dan word Nota Dinas menggunakan layout khusus Nota Dinas', function () {
+    $pegawai = User::where('email', 'pegawai@bps16740.go.id')->first();
+    $service = app(PenomoranService::class);
+
+    $nota = $service->terbitkanSuratKeluar([
+        'jenis' => 'Nota Dinas',
+        'kode_arsip' => 'HM.010',
+        'tanggal_surat' => '2026-08-12',
+        'alamat_tujuan' => 'Seluruh Pegawai BPS Kota Lubuk Linggau',
+        'perihal' => 'Upacara Peringatan HUT ke-81 Kemerdekaan RI',
+        'isi_surat' => 'Menindaklanjuti surat Plt. Sekretaris Utama BPS, bersama ini disampaikan pelaksanaan upacara.',
+        'penandatangan_jabatan' => 'Kepala BPS Kota Lubuk Linggau',
+        'penandatangan_nama' => 'Uray Naviandi, SST, M.Si.',
+    ], $pegawai->id);
+
+    $this->actingAs($pegawai);
+
+    $cetak = $this->get(route('surat-keluar.cetak', $nota));
+    $cetak->assertOk();
+    $cetak->assertSee('NOTA DINAS');
+    $cetak->assertSee('NOMOR ' . $nota->nomor_lengkap);
+    $cetak->assertSee('Seluruh Pegawai BPS Kota Lubuk Linggau');
+    $cetak->assertDontSee('BerAKHLAK');
+
+    $docx = $this->get(route('surat-keluar.docx', $nota));
+    $docx->assertOk();
+    expect(substr($docx->baseResponse->getFile()->getContent(), 0, 2))->toBe('PK');
+
+    $pdf = $this->get(route('surat-keluar.pdf', $nota));
+    $pdf->assertOk();
+    expect(substr((string) $pdf->getContent(), 0, 4))->toBe('%PDF');
+});
+
+test('cetak, pdf, dan word SPD peserta menghasilkan dokumen Surat Perjalanan Dinas lengkap', function () {
+    $pegawai = User::where('email', 'pegawai@bps16740.go.id')->first();
+    $service = app(PenomoranService::class);
+
+    $st = $service->terbitkanSuratTugas([
+        'jenis' => 'Perjadin Organik Luar Kota',
+        'sumber_anggaran' => 'DIPA',
+        'mak' => '054.01.GG.2902.BMA.006.530.A.524111',
+        'kode_arsip' => 'KU.340',
+        'tanggal_surat' => '2026-12-14',
+        'tugas' => 'Perjalanan Dinas Konsultasi Teknis BPS Kota Lubuk Linggau ke Palembang',
+        'tujuan' => 'Kota Palembang',
+        'tempat_berangkat' => 'Kota Lubuk Linggau',
+        'angkutan' => 'Kendaraan Umum',
+        'tanggal_mulai' => '2026-12-14',
+        'tanggal_selesai' => '2026-12-18',
+        'peserta' => [
+            [
+                'tipe' => 'pegawai',
+                'user_id' => $pegawai->id,
+                'golongan' => 'III/b',
+                'jabatan' => 'Statistisi Ahli Pertama',
+            ],
+        ],
+    ], $pegawai->id);
+
+    $peserta = $st->peserta()->firstOrFail();
+
+    $this->actingAs($pegawai);
+
+    $cetak = $this->get(route('spd.cetak', $peserta));
+    $cetak->assertOk();
+    $cetak->assertSee('SURAT PERJALANAN DINAS (SPD)');
+    $cetak->assertSee($peserta->nomor_spd);
+    $cetak->assertSee('Dian Apriyani, S.Si.');
+    $cetak->assertSee('5 (Lima) hari');
+
+    $docx = $this->get(route('spd.docx', $peserta));
+    $docx->assertOk();
+    expect(substr($docx->baseResponse->getFile()->getContent(), 0, 2))->toBe('PK');
+
+    $pdf = $this->get(route('spd.pdf', $peserta));
+    $pdf->assertOk();
+    expect(substr((string) $pdf->getContent(), 0, 4))->toBe('%PDF');
+});

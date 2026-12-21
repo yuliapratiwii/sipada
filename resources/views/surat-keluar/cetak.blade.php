@@ -315,7 +315,51 @@
     </div>
 
     <div class="pdf-viewport" id="sipada-pdf-viewport">
-    <div class="sheet" id="sipada-a4-sheet">
+    <div class="sheet" id="sipada-a4-sheet" style="{{ ($surat->jenis === 'Nota Dinas') ? "font-family: Arial, Helvetica, sans-serif;" : '' }}">
+        @if ($surat->jenis === 'Nota Dinas')
+            <div>
+                <div style="text-align: center; font-size: 13pt; line-height: 1.35; margin-bottom: 18px;">
+                    <div>BADAN PUSAT STATISTIK</div>
+                    <div>KOTA LUBUK LINGGAU</div>
+                </div>
+                <div style="text-align: center; font-size: 11.5pt; line-height: 1.4; margin-bottom: 20px;">
+                    <div>NOTA DINAS</div>
+                    <div>NOMOR {{ $surat->nomor_lengkap }}</div>
+                </div>
+
+                <table class="meta-table" style="margin-bottom: 20px;">
+                    <tr>
+                        <td class="meta-label">Yth.</td>
+                        <td class="meta-colon">:</td>
+                        <td>{{ $surat->alamat_tujuan ?: '-' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="meta-label">Dari</td>
+                        <td class="meta-colon">:</td>
+                        <td>{{ $surat->penandatangan_jabatan ?: 'Kepala BPS Kota Lubuk Linggau' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="meta-label">Hal</td>
+                        <td class="meta-colon">:</td>
+                        <td>{{ $surat->perihal }}</td>
+                    </tr>
+                    <tr>
+                        <td class="meta-label">Tanggal</td>
+                        <td class="meta-colon">:</td>
+                        <td>{{ ($surat->tanggal_surat ?? now())->locale('id')->translatedFormat('j F Y') }}</td>
+                    </tr>
+                </table>
+
+                <div class="isi" style="margin-bottom: 24px;">{{ trim((string) ($surat->isi_surat ?? '')) !== '' ? $surat->isi_surat : \App\Models\SuratKeluar::defaultIsiUntukJenis('Nota Dinas') }}</div>
+
+                <div class="ttd-wrap">
+                    <div class="ttd-box">
+                        <div class="ttd-space"></div>
+                        <div>{{ $surat->penandatangan_nama ?: 'Uray Naviandi, SST, M.Si.' }}</div>
+                    </div>
+                </div>
+            </div>
+        @else
         <div>
             <div class="kop">
                 @if (file_exists(public_path('images/logo-bps.png')))
@@ -401,7 +445,7 @@
             @endif
         </div>
 
-        @if (file_exists(public_path('images/logo-berakhlak.png')) || file_exists(public_path('images/logo-bangga.png')))
+        @if ($surat->jenis !== 'Nota Dinas' && (file_exists(public_path('images/logo-berakhlak.png')) || file_exists(public_path('images/logo-bangga.png'))))
             <div class="footer-berakhlak">
                 @if (file_exists(public_path('images/logo-berakhlak.png')))
                     <img src="{{ asset('images/logo-berakhlak.png') }}" alt="BerAKHLAK">
@@ -410,6 +454,7 @@
                     <img src="{{ asset('images/logo-bangga.png') }}" alt="Bangga Melayani Bangsa">
                 @endif
             </div>
+        @endif
         @endif
     </div>
     </div>
