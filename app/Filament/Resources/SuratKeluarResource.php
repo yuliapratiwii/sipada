@@ -79,14 +79,6 @@ class SuratKeluarResource extends Resource
                                     return array_merge($base, $existing);
                                 })
                                 ->getOptionLabelUsing(fn (?string $value) => $value)
-                                ->createOptionForm([
-                                    TextInput::make('jenis_baru')
-                                        ->label('Nama Jenis / Kategori Surat Baru')
-                                        ->placeholder('mis. Surat Edaran')
-                                        ->required()
-                                        ->maxLength(60),
-                                ])
-                                ->createOptionUsing(fn (array $data): string => trim((string) $data['jenis_baru']))
                                 ->required()
                                 ->live()
                                 ->afterStateUpdated(function (?string $state, $set, $get) {
