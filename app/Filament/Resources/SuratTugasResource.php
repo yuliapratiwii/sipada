@@ -19,11 +19,13 @@ use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
@@ -39,6 +41,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class SuratTugasResource extends Resource
 {
@@ -61,21 +67,106 @@ class SuratTugasResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            // 1. Informasi Peserta di paling atas (agar form di bawah otomatis menyesuaikan Pegawai vs Mitra)
-            Section::make('Daftar Pegawai / Mitra Statistik yang Ditugaskan (Bagian Kepada)')
+            // 1. Informasi Peserta (Pegawai / Mitra) di paling atas
+            Section::make('Daftar Pegawai / Mitra Statistik (Bagian Kepada)')
                 ->columnSpanFull()
                 ->visibleOn('create')
                 ->description(fn ($get) => count($get('peserta_list') ?? []) > 1
-                    ? '🔵 ' . count($get('peserta_list') ?? []) . ' peserta dipilih. Pegawai berbagi 1 No. Surat Tugas dengan SPD masing-masing; Mitra mendapat No. Urut terpisah tanpa SPD.'
-                    : 'Mengisi bagian "Kepada" pada Surat Tugas. Pilih Pegawai (terbit SPD) atau Mitra (tanpa SPD, form lebih ringkas).')
+                    ? '🔵 ' . count($get('peserta_list') ?? []) . ' peserta dipilih'
+                    : 'Pilih Pegawai (terbit SPD) atau Mitra (tanpa SPD, form ringkas).')
                 ->extraAttributes(fn ($get) => count($get('peserta_list') ?? []) > 1
                     ? ['class' => 'ring-2 ring-blue-500/70 bg-blue-50/40 dark:bg-blue-950/20 rounded-xl']
                     : [])
                 ->headerActions([
+                    Action::make('download_template_mitra')
+                        ->label('Template Excel Mitra')
+                        ->icon(Heroicon::OutlinedDocumentArrowDown)
+                        ->color('gray')
+                        ->action(function () {
+                            $spreadsheet = new Spreadsheet();
+                            $sheet = $spreadsheet->getActiveSheet();
+                            $sheet->setTitle('Daftar Mitra');
+                            $sheet->setCellValue('A1', 'nama_lengkap');
+                            $sheet->setCellValue('B1', 'jabatan');
+                            $sheet->setCellValue('A2', 'Budi Santoso');
+                            $sheet->setCellValue('B2', 'Mitra Statistik');
+                            $sheet->setCellValue('A3', 'Siti Aminah');
+                            $sheet->setCellValue('B3', 'Petugas Pendataan Lapangan');
+                            $sheet->getStyle('A1:B1')->getFont()->setBold(true);
+                            $sheet->getColumnDimension('A')->setWidth(32);
+                            $sheet->getColumnDimension('B')->setWidth(30);
+
+                            $tmp = tempnam(sys_get_temp_dir(), 'mitra_tpl_') . '.xlsx';
+                            (new Xlsx($spreadsheet))->save($tmp);
+
+                            return response()->download($tmp, 'Template_Import_Mitra_SIPADA.xlsx')->deleteFileAfterSend(true);
+                        }),
+
+                    Action::make('import_mitra_excel')
+                        ->label('Impor Excel Mitra')
+                        ->icon(Heroicon::OutlinedArrowUpTray)
+                        ->color('info')
+                        ->modalHeading('Impor Daftar Mitra Statistik dari Excel')
+                        ->modalDescription('Unggah file .xlsx / .xls / .csv dengan kolom nama_lengkap dan jabatan (opsional).')
+                        ->form([
+                            FileUpload::make('file_excel')
+                                ->label('File Excel / CSV Daftar Mitra')
+                                ->acceptedFileTypes([
+                                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                    'application/vnd.ms-excel',
+                                    'text/csv',
+                                ])
+                                ->storeFiles(false)
+                                ->required(),
+                        ])
+                        ->action(function (array $data, $get, $set) {
+                            $file = $data['file_excel'] ?? null;
+                            if (! $file instanceof TemporaryUploadedFile) {
+                                Notification::make()->title('File tidak valid')->danger()->send();
+
+                                return;
+                            }
+
+                            $spreadsheet = IOFactory::load($file->getRealPath());
+                            $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+                            $imported = [];
+                            foreach ($rows as $i => $row) {
+                                $nama = trim((string) ($row[0] ?? ''));
+                                $jabatan = trim((string) ($row[1] ?? ''));
+                                if ($nama === '' || ($i === 0 && in_array(strtolower($nama), ['nama', 'nama_lengkap', 'nama lengkap', 'nama mitra'], true))) {
+                                    continue;
+                                }
+                                $imported[(string) Str::uuid()] = [
+                                    'tipe_peserta' => 'MITRA',
+                                    'user_id' => null,
+                                    'nama_mitra' => $nama,
+                                    'nip' => null,
+                                    'jabatan' => $jabatan !== '' ? $jabatan : 'Mitra Statistik',
+                                ];
+                            }
+
+                            if (empty($imported)) {
+                                Notification::make()->title('Tidak ada baris nama mitra yang terbaca')->warning()->send();
+
+                                return;
+                            }
+
+                            $existing = collect($get('peserta_list') ?? [])
+                                ->filter(fn ($r) => filled($r['user_id'] ?? null) || filled($r['nama_mitra'] ?? null))
+                                ->all();
+
+                            $set('peserta_list', array_merge($existing, $imported));
+                            Notification::make()
+                                ->title(count($imported) . ' Mitra berhasil dimuat ke daftar peserta')
+                                ->success()
+                                ->send();
+                        }),
+
                     Action::make('tambah_peserta_header')
                         ->label('+ Tambah Peserta')
                         ->icon(Heroicon::OutlinedUserPlus)
                         ->color('primary')
+                        ->extraAttributes(['class' => 'shrink-0'])
                         ->action(function ($get, $set) {
                             $list = $get('peserta_list') ?? [];
                             $list[(string) Str::uuid()] = ['tipe_peserta' => 'PEGAWAI'];
@@ -141,13 +232,17 @@ class SuratTugasResource extends Resource
 
                             Grid::make(['default' => 1, 'md' => 3])->schema([
                                 TextInput::make('nama_mitra')->label('Nama Lengkap')->required()->maxLength(150),
-                                TextInput::make('nip')->label('NIP')->placeholder('Kosongkan jika Mitra')->extraAttributes(['class' => 'font-mono-nomor'])->maxLength(40),
+                                TextInput::make('nip')
+                                    ->label('NIP')
+                                    ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
+                                    ->extraAttributes(['class' => 'font-mono-nomor'])
+                                    ->maxLength(40),
                                 TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
                             ]),
                         ]),
                 ]),
 
-            // 2. Informasi Surat Tugas (kolom khusus SPD otomatis sembunyi jika hanya Mitra)
+            // 2. Form Khusus Surat Tugas
             Section::make('Informasi Surat Tugas')
                 ->columnSpanFull()
                 ->visibleOn('create')
@@ -159,46 +254,15 @@ class SuratTugasResource extends Resource
                             ->required()
                             ->default('Perjadin Organik Dalam Kota'),
 
-                        Select::make('sumber_anggaran')
-                            ->label('Sumber Anggaran')
-                            ->options(SuratTugas::SUMBER_ANGGARAN_LIST)
-                            ->required(fn ($get) => static::hasPegawaiPeserta($get))
-                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
-                            ->default('DIPA'),
-
-                        TextInput::make('mak')
-                            ->label('MAK (Mata Anggaran Kegiatan)')
-                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
-                            ->default('054.01.GG.2899.BMA.006.005.A.524113')
-                            ->datalist([
-                                '054.01.GG.2899.BMA.006.005.A.524113',
-                                '054.01.GG.2899.BMA.006.005.A.521213',
-                                '054.01.GG.2898.BMA.006.005.A.524113',
-                                '054.01.GG.2902.FAN.ZZ1.051.A.524113',
-                            ])
-                            ->helperText('Contoh MAK sudah terisi, tinggal ubah angkanya atau pilih dari daftar.')
-                            ->extraAttributes(['class' => 'font-mono-nomor'])
-                            ->maxLength(120),
-                    ]),
-
-                    Grid::make(3)->schema([
                         DatePicker::make('tanggal_surat')
                             ->label('Tanggal Surat Tugas')
+                            ->native(false)
+                            ->displayFormat('d/m/Y')
+                            ->closeOnDateSelection()
                             ->required()
-                            ->default(now()),
+                            ->default(now())
+                            ->live(),
 
-                        DatePicker::make('tanggal_mulai')
-                            ->label('Tanggal Mulai')
-                            ->required()
-                            ->default(now()),
-
-                        DatePicker::make('tanggal_selesai')
-                            ->label('Tanggal Selesai')
-                            ->required()
-                            ->default(now()),
-                    ]),
-
-                    Grid::make(2)->schema([
                         Select::make('kode_arsip')
                             ->label('Kode Arsip')
                             ->searchable()
@@ -239,78 +303,54 @@ class SuratTugasResource extends Resource
 
                                 return $kode;
                             }),
+                    ]),
 
-                        Placeholder::make('pratinjau_st_spd')
-                            ->label('Pratinjau Nomor Surat Tugas & SPD Berikutnya')
-                            ->content(function ($get) {
-                                $kode = $get('kode_arsip') ?? 'KP.650';
-                                $tgl = $get('tanggal_surat');
-                                $tahun = $tgl ? \Carbon\Carbon::parse($tgl)->year : (int) now()->year;
-                                $svc = app(PenomoranService::class);
-                                $st = $svc->pratinjauFormat('Surat Tugas', $kode, $tahun);
-                                $spd = $svc->pratinjauSpd($kode, $tahun);
-                                $nextUrut = ((int) (UrutanNomor::query()
-                                    ->where('jenis_urutan', 'SURAT_TUGAS')
-                                    ->where('tahun', $tahun)
-                                    ->value('nomor_terakhir') ?? 0)) + 1;
-                                $hasPegawai = static::hasPegawaiPeserta($get);
+                    Placeholder::make('pratinjau_st_spd')
+                        ->label('Pratinjau Nomor Surat Tugas & SPD Berikutnya')
+                        ->content(function ($get) {
+                            $kode = $get('kode_arsip') ?? 'KP.650';
+                            $tgl = $get('tanggal_surat');
+                            $tahun = $tgl ? \Carbon\Carbon::parse($tgl)->year : (int) now()->year;
+                            $svc = app(PenomoranService::class);
+                            $st = $svc->pratinjauFormat('Surat Tugas', $kode, $tahun);
+                            $spd = $svc->pratinjauSpd($kode, $tahun);
+                            $nextUrut = ((int) (UrutanNomor::query()
+                                ->where('jenis_urutan', 'SURAT_TUGAS')
+                                ->where('tahun', $tahun)
+                                ->value('nomor_terakhir') ?? 0)) + 1;
+                            $hasPegawai = static::hasPegawaiPeserta($get);
 
-                                if (! $hasPegawai) {
-                                    return new HtmlString(
-                                        '<div class="p-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-slate-800 dark:border-slate-700 text-xs space-y-1">' .
-                                        '<div>No. Urut List: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">#' . e((string) $nextUrut) . '</span></div>' .
-                                        '<div class="text-slate-600 dark:text-slate-300">Peserta Mitra Statistik: setiap mitra mendapat No. Urut terpisah tanpa No. SPD.</div>' .
-                                        '</div>'
-                                    );
-                                }
-
+                            if (! $hasPegawai) {
                                 return new HtmlString(
                                     '<div class="p-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-slate-800 dark:border-slate-700 text-xs space-y-1">' .
                                     '<div>No. Urut List: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">#' . e((string) $nextUrut) . '</span></div>' .
-                                    '<div>No. Surat Tugas: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">' . e($st) . '</span></div>' .
-                                    '<div>No. SPD (khusus Pegawai): <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">' . e($spd) . '</span></div>' .
+                                    '<div class="text-slate-600 dark:text-slate-300">Peserta Mitra Statistik: setiap mitra mendapat No. Urut terpisah tanpa No. SPD.</div>' .
                                     '</div>'
                                 );
-                            }),
-                    ]),
+                            }
+
+                            return new HtmlString(
+                                '<div class="p-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-slate-800 dark:border-slate-700 text-xs space-y-1">' .
+                                '<div>No. Urut List: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">#' . e((string) $nextUrut) . '</span></div>' .
+                                '<div>No. Surat Tugas: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">' . e($st) . '</span></div>' .
+                                '<div>No. SPD (khusus Pegawai): <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">' . e($spd) . '</span></div>' .
+                                '</div>'
+                            );
+                        }),
 
                     Textarea::make('menimbang')
                         ->label('Menimbang')
                         ->default("a. Bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;\nb. Bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud")
                         ->helperText('Bisa diubah sesuai kegiatan. Gunakan baris baru untuk poin a, b, dst.')
                         ->rows(3),
+
                     Textarea::make('tugas')
                         ->label('Untuk (Uraian Tugas)')
                         ->helperText('Mengisi bagian "Untuk" pada Surat Tugas dan "Maksud perjalanan dinas" pada SPD.')
                         ->required()
                         ->rows(3),
 
-                    Grid::make(3)->schema([
-                        TextInput::make('tujuan')->label('Tujuan / Lokasi')->required()->maxLength(500),
-                        TextInput::make('tempat_berangkat')
-                            ->label('Tempat Keberangkatan')
-                            ->default('BPS Kota Lubuklinggau')
-                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
-                            ->required(fn ($get) => static::hasPegawaiPeserta($get)),
-                        TextInput::make('tempat_kembali')
-                            ->label('Tempat Kembali')
-                            ->default('BPS Kota Lubuklinggau')
-                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
-                            ->required(fn ($get) => static::hasPegawaiPeserta($get)),
-                    ]),
-
-                    Grid::make(2)->visible(fn ($get) => static::hasPegawaiPeserta($get))->schema([
-                        Select::make('angkutan')
-                            ->label('Angkutan')
-                            ->options([
-                                'Kendaraan Dinas' => 'Kendaraan Dinas',
-                                'Kendaraan Umum' => 'Kendaraan Umum',
-                                'Pesawat Udara' => 'Pesawat Udara',
-                                'Kereta Api' => 'Kereta Api',
-                            ])
-                            ->default('Kendaraan Umum'),
-                        TextInput::make('lembar_visum')->label('Lembar Visum Dibutuhkan (Opsional)'),
-                    ]),
+                    TextInput::make('tujuan')->label('Tujuan / Lokasi')->required()->maxLength(500),
 
                     Actions::make([
                         Action::make('preview_surat_tugas_modal')
@@ -333,12 +373,86 @@ class SuratTugasResource extends Resource
                                     'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
                                 );
                             }),
+                    ]),
+                ]),
 
+            // 3. Form Khusus SPD (hanya tampil jika ada peserta Pegawai)
+            Section::make('Informasi SPD (Surat Perjalanan Dinas)')
+                ->columnSpanFull()
+                ->visibleOn('create')
+                ->visible(fn ($get) => static::hasPegawaiPeserta($get))
+                ->description('Bagian ini khusus untuk penerbitan lembar SPD pegawai.')
+                ->schema([
+                    Grid::make(2)->schema([
+                        Select::make('sumber_anggaran')
+                            ->label('Sumber Anggaran')
+                            ->options(SuratTugas::SUMBER_ANGGARAN_LIST)
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get))
+                            ->default('DIPA'),
+
+                        TextInput::make('mak')
+                            ->label('MAK (Mata Anggaran Kegiatan)')
+                            ->default('054.01.GG.2899.BMA.006.005.A.524113')
+                            ->datalist([
+                                '054.01.GG.2899.BMA.006.005.A.524113',
+                                '054.01.GG.2899.BMA.006.005.A.521213',
+                                '054.01.GG.2898.BMA.006.005.A.524113',
+                                '054.01.GG.2902.FAN.ZZ1.051.A.524113',
+                            ])
+                            ->helperText('Contoh MAK sudah terisi, tinggal ubah angkanya atau pilih dari daftar.')
+                            ->extraAttributes(['class' => 'font-mono-nomor'])
+                            ->maxLength(120),
+                    ]),
+
+                    Grid::make(2)->schema([
+                        DatePicker::make('tanggal_mulai')
+                            ->label('Tanggal Berangkat / Mulai')
+                            ->native(false)
+                            ->displayFormat('d/m/Y')
+                            ->closeOnDateSelection()
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get))
+                            ->default(now()),
+
+                        DatePicker::make('tanggal_selesai')
+                            ->label('Tanggal Kembali / Selesai')
+                            ->native(false)
+                            ->displayFormat('d/m/Y')
+                            ->closeOnDateSelection()
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get))
+                            ->default(now()),
+                    ]),
+
+                    Grid::make(2)->schema([
+                        TextInput::make('tempat_berangkat')
+                            ->label('Tempat Keberangkatan')
+                            ->default('BPS Kota Lubuklinggau')
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get)),
+
+                        TextInput::make('tempat_kembali')
+                            ->label('Tempat Kembali')
+                            ->default('BPS Kota Lubuklinggau')
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get)),
+                    ]),
+
+                    Grid::make(2)->schema([
+                        Select::make('angkutan')
+                            ->label('Alat Angkutan')
+                            ->options([
+                                'Kendaraan Dinas' => 'Kendaraan Dinas',
+                                'Kendaraan Umum' => 'Kendaraan Umum',
+                                'Pesawat Udara' => 'Pesawat Udara',
+                                'Kereta Api' => 'Kereta Api',
+                            ])
+                            ->default('Kendaraan Umum'),
+
+                        TextInput::make('lembar_visum')->label('Lembar Visum Dibutuhkan (Opsional)'),
+                    ]),
+
+                    Actions::make([
                         Action::make('preview_spd_modal')
                             ->label('Pratinjau Draf SPD (A4)')
                             ->icon(Heroicon::OutlinedDocumentText)
                             ->color('info')
-                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
                             ->modalHeading('Pratinjau Draf SPD (A4)')
                             ->modalDescription('Menampilkan pratinjau draf SPD untuk seluruh peserta pegawai yang dipilih. Klik "Buat" untuk menerbitkan nomor SPD resmi lalu mencetak atau mengunduh PDF / Word.')
                             ->modalWidth(Width::Screen)

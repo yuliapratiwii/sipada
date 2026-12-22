@@ -15,6 +15,15 @@ class CreateSuratTugas extends CreateRecord
 
     protected static ?string $title = 'Buat Surat Tugas + SPD';
 
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        $tglSurat = $data['tanggal_surat'] ?? now()->toDateString();
+        $data['tanggal_mulai'] ??= $tglSurat;
+        $data['tanggal_selesai'] ??= $tglSurat;
+
+        return $data;
+    }
+
     protected function handleRecordCreation(array $data): Model
     {
         $peserta = $data['peserta_list'] ?? [];
