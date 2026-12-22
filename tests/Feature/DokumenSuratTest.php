@@ -169,3 +169,18 @@ test('cetak, pdf, dan word SPD peserta menghasilkan dokumen Surat Perjalanan Din
     $stPdf->assertOk();
     expect(substr((string) $stPdf->getContent(), 0, 4))->toBe('%PDF');
 });
+
+test('memilih pegawai di form Surat Tugas otomatis mengisi nama_mitra, nip, dan jabatan', function () {
+    $pegawai = User::where('email', 'pegawai@bps16740.go.id')->first();
+    $this->actingAs($pegawai);
+
+    $component = \Livewire\Livewire::test(\App\Filament\Resources\SuratTugasResource\Pages\CreateSuratTugas::class);
+    $peserta = $component->get('data.peserta_list');
+    $uuid = array_key_first($peserta);
+
+    $component->set("data.peserta_list.{$uuid}.user_id", $pegawai->id);
+
+    expect($component->get("data.peserta_list.{$uuid}.nama_mitra"))->toBe($pegawai->name)
+        ->and($component->get("data.peserta_list.{$uuid}.nip"))->toBe($pegawai->nip)
+        ->and($component->get("data.peserta_list.{$uuid}.jabatan"))->toBe($pegawai->jabatan);
+});

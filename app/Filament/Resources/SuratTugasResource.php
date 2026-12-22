@@ -88,7 +88,6 @@ class SuratTugasResource extends Resource
                         ->minItems(1)
                         ->defaultItems(1)
                         ->addable(false)
-                        ->live()
                         ->schema([
                             Grid::make(['default' => 1, 'md' => 2])->schema([
                                 Select::make('tipe_peserta')
@@ -116,10 +115,11 @@ class SuratTugasResource extends Resource
                                     ->distinct()
                                     ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
                                     ->required(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
-                                    ->options(function ($get, $state) {
+                                    ->options(function ($get) {
+                                        $currentId = $get('user_id');
                                         $selectedIds = collect($get('../../peserta_list') ?? [])
                                             ->pluck('user_id')
-                                            ->filter(fn ($id) => filled($id) && (string) $id !== (string) $state)
+                                            ->filter(fn ($id) => filled($id) && (string) $id !== (string) $currentId)
                                             ->map(fn ($id) => (int) $id)
                                             ->all();
 
