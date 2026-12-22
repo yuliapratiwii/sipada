@@ -23,8 +23,8 @@ class SuratTugasDocxService
         $menimbangRaw = trim((string) ($st->menimbang ?? ''));
         if ($menimbangRaw === '') {
             $menimbangLines = [
-                'a. bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;',
-                'b. bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud',
+                'a. Bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;',
+                'b. Bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud',
             ];
         } else {
             $menimbangLines = array_values(array_filter(
@@ -34,7 +34,7 @@ class SuratTugasDocxService
             if (count($menimbangLines) === 1 && ! preg_match('/^[a-z]\./i', $menimbangLines[0])) {
                 $menimbangLines = [
                     'a. ' . rtrim($menimbangLines[0], ';.') . ';',
-                    'b. bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud',
+                    'b. Bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud',
                 ];
             }
         }

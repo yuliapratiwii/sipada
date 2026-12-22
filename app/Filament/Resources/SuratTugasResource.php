@@ -38,6 +38,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class SuratTugasResource extends Resource
 {
@@ -60,7 +61,93 @@ class SuratTugasResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            // Form saat CREATE (bisa tambah banyak pegawai / mitra sekaligus; tiap orang jadi 1 baris)
+            // 1. Informasi Peserta di paling atas (agar form di bawah otomatis menyesuaikan Pegawai vs Mitra)
+            Section::make('Daftar Pegawai / Mitra Statistik yang Ditugaskan (Bagian Kepada)')
+                ->columnSpanFull()
+                ->visibleOn('create')
+                ->description(fn ($get) => count($get('peserta_list') ?? []) > 1
+                    ? '🔵 ' . count($get('peserta_list') ?? []) . ' peserta dipilih. Pegawai berbagi 1 No. Surat Tugas dengan SPD masing-masing; Mitra mendapat No. Urut terpisah tanpa SPD.'
+                    : 'Mengisi bagian "Kepada" pada Surat Tugas. Pilih Pegawai (terbit SPD) atau Mitra (tanpa SPD, form lebih ringkas).')
+                ->extraAttributes(fn ($get) => count($get('peserta_list') ?? []) > 1
+                    ? ['class' => 'ring-2 ring-blue-500/70 bg-blue-50/40 dark:bg-blue-950/20 rounded-xl']
+                    : [])
+                ->headerActions([
+                    Action::make('tambah_peserta_header')
+                        ->label('+ Tambah Peserta')
+                        ->icon(Heroicon::OutlinedUserPlus)
+                        ->color('primary')
+                        ->action(function ($get, $set) {
+                            $list = $get('peserta_list') ?? [];
+                            $list[(string) Str::uuid()] = ['tipe_peserta' => 'PEGAWAI'];
+                            $set('peserta_list', $list);
+                        }),
+                ])
+                ->schema([
+                    Repeater::make('peserta_list')
+                        ->label('Peserta')
+                        ->minItems(1)
+                        ->defaultItems(1)
+                        ->addable(false)
+                        ->live()
+                        ->schema([
+                            Grid::make(['default' => 1, 'md' => 2])->schema([
+                                Select::make('tipe_peserta')
+                                    ->label('Status Peserta')
+                                    ->options([
+                                        'PEGAWAI' => 'Pegawai (Terbit SPD)',
+                                        'MITRA' => 'Mitra (Tanpa SPD)',
+                                    ])
+                                    ->default('PEGAWAI')
+                                    ->required()
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, $set) {
+                                        if ($state === 'MITRA') {
+                                            $set('user_id', null);
+                                            $set('nip', null);
+                                            $set('jabatan', 'Mitra Statistik');
+                                        }
+                                    }),
+
+                                Select::make('user_id')
+                                    ->label('Pilih Pegawai')
+                                    ->placeholder('Pilih pegawai...')
+                                    ->searchable()
+                                    ->live()
+                                    ->distinct()
+                                    ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
+                                    ->required(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
+                                    ->options(function ($get, $state) {
+                                        $selectedIds = collect($get('../../peserta_list') ?? [])
+                                            ->pluck('user_id')
+                                            ->filter(fn ($id) => filled($id) && (string) $id !== (string) $state)
+                                            ->map(fn ($id) => (int) $id)
+                                            ->all();
+
+                                        return User::query()
+                                            ->where('aktif', true)
+                                            ->when(! empty($selectedIds), fn ($q) => $q->whereNotIn('id', $selectedIds))
+                                            ->orderBy('name')
+                                            ->pluck('name', 'id');
+                                    })
+                                    ->afterStateUpdated(function ($state, $set) {
+                                        if ($state && ($u = User::find($state))) {
+                                            $set('nama_mitra', $u->name);
+                                            $set('nip', $u->nip);
+                                            $set('golongan', $u->golongan);
+                                            $set('jabatan', $u->jabatan);
+                                        }
+                                    }),
+                            ]),
+
+                            Grid::make(['default' => 1, 'md' => 3])->schema([
+                                TextInput::make('nama_mitra')->label('Nama Lengkap')->required()->maxLength(150),
+                                TextInput::make('nip')->label('NIP')->placeholder('Kosongkan jika Mitra')->extraAttributes(['class' => 'font-mono-nomor'])->maxLength(40),
+                                TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
+                            ]),
+                        ]),
+                ]),
+
+            // 2. Informasi Surat Tugas (kolom khusus SPD otomatis sembunyi jika hanya Mitra)
             Section::make('Informasi Surat Tugas')
                 ->columnSpanFull()
                 ->visibleOn('create')
@@ -75,11 +162,13 @@ class SuratTugasResource extends Resource
                         Select::make('sumber_anggaran')
                             ->label('Sumber Anggaran')
                             ->options(SuratTugas::SUMBER_ANGGARAN_LIST)
-                            ->required()
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get))
+                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
                             ->default('DIPA'),
 
                         TextInput::make('mak')
                             ->label('MAK (Mata Anggaran Kegiatan)')
+                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
                             ->default('054.01.GG.2899.BMA.006.005.A.524113')
                             ->datalist([
                                 '054.01.GG.2899.BMA.006.005.A.524113',
@@ -164,6 +253,16 @@ class SuratTugasResource extends Resource
                                     ->where('jenis_urutan', 'SURAT_TUGAS')
                                     ->where('tahun', $tahun)
                                     ->value('nomor_terakhir') ?? 0)) + 1;
+                                $hasPegawai = static::hasPegawaiPeserta($get);
+
+                                if (! $hasPegawai) {
+                                    return new HtmlString(
+                                        '<div class="p-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-slate-800 dark:border-slate-700 text-xs space-y-1">' .
+                                        '<div>No. Urut List: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">#' . e((string) $nextUrut) . '</span></div>' .
+                                        '<div class="text-slate-600 dark:text-slate-300">Peserta Mitra Statistik: setiap mitra mendapat No. Urut terpisah tanpa No. SPD.</div>' .
+                                        '</div>'
+                                    );
+                                }
 
                                 return new HtmlString(
                                     '<div class="p-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-slate-800 dark:border-slate-700 text-xs space-y-1">' .
@@ -177,7 +276,7 @@ class SuratTugasResource extends Resource
 
                     Textarea::make('menimbang')
                         ->label('Menimbang')
-                        ->default("a. bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;\nb. bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud")
+                        ->default("a. Bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;\nb. Bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud")
                         ->helperText('Bisa diubah sesuai kegiatan. Gunakan baris baru untuk poin a, b, dst.')
                         ->rows(3),
                     Textarea::make('tugas')
@@ -188,11 +287,19 @@ class SuratTugasResource extends Resource
 
                     Grid::make(3)->schema([
                         TextInput::make('tujuan')->label('Tujuan / Lokasi')->required()->maxLength(500),
-                        TextInput::make('tempat_berangkat')->label('Tempat Keberangkatan')->default('BPS Kota Lubuklinggau')->required(),
-                        TextInput::make('tempat_kembali')->label('Tempat Kembali')->default('BPS Kota Lubuklinggau')->required(),
+                        TextInput::make('tempat_berangkat')
+                            ->label('Tempat Keberangkatan')
+                            ->default('BPS Kota Lubuklinggau')
+                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get)),
+                        TextInput::make('tempat_kembali')
+                            ->label('Tempat Kembali')
+                            ->default('BPS Kota Lubuklinggau')
+                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get)),
                     ]),
 
-                    Grid::make(2)->schema([
+                    Grid::make(2)->visible(fn ($get) => static::hasPegawaiPeserta($get))->schema([
                         Select::make('angkutan')
                             ->label('Angkutan')
                             ->options([
@@ -204,73 +311,6 @@ class SuratTugasResource extends Resource
                             ->default('Kendaraan Umum'),
                         TextInput::make('lembar_visum')->label('Lembar Visum Dibutuhkan (Opsional)'),
                     ]),
-                ]),
-
-            Section::make('Daftar Pegawai / Mitra Statistik yang Ditugaskan (Bagian Kepada)')
-                ->columnSpanFull()
-                ->visibleOn('create')
-                ->description('Mengisi bagian "Kepada" pada Surat Tugas (Nama & Jabatan). Setiap orang tampil sebagai 1 baris di tabel; Pegawai otomatis terbit SPD.')
-                ->schema([
-                    Repeater::make('peserta_list')
-                        ->label('Peserta')
-                        ->minItems(1)
-                        ->defaultItems(1)
-                        ->schema([
-                            Grid::make(['default' => 1, 'md' => 2])->schema([
-                                Select::make('tipe_peserta')
-                                    ->label('Status Peserta')
-                                    ->options([
-                                        'PEGAWAI' => 'Pegawai (Terbit SPD)',
-                                        'MITRA' => 'Mitra (Tanpa SPD)',
-                                    ])
-                                    ->default('PEGAWAI')
-                                    ->required()
-                                    ->live()
-                                    ->afterStateUpdated(function ($state, $set) {
-                                        if ($state === 'MITRA') {
-                                            $set('user_id', null);
-                                            $set('nip', null);
-                                            $set('jabatan', 'Mitra Statistik');
-                                        }
-                                    }),
-
-                                Select::make('user_id')
-                                    ->label('Pilih Pegawai')
-                                    ->placeholder('Pilih pegawai...')
-                                    ->searchable()
-                                    ->live()
-                                    ->distinct()
-                                    ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
-                                    ->required(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
-                                    ->options(function ($get, $state) {
-                                        $selectedIds = collect($get('../../peserta_list') ?? [])
-                                            ->pluck('user_id')
-                                            ->filter(fn ($id) => filled($id) && (string) $id !== (string) $state)
-                                            ->map(fn ($id) => (int) $id)
-                                            ->all();
-
-                                        return User::query()
-                                            ->where('aktif', true)
-                                            ->when(! empty($selectedIds), fn ($q) => $q->whereNotIn('id', $selectedIds))
-                                            ->orderBy('name')
-                                            ->pluck('name', 'id');
-                                    })
-                                    ->afterStateUpdated(function ($state, $set) {
-                                        if ($state && ($u = User::find($state))) {
-                                            $set('nama_mitra', $u->name);
-                                            $set('nip', $u->nip);
-                                            $set('golongan', $u->golongan);
-                                            $set('jabatan', $u->jabatan);
-                                        }
-                                    }),
-                            ]),
-
-                            Grid::make(['default' => 1, 'md' => 3])->schema([
-                                TextInput::make('nama_mitra')->label('Nama Lengkap')->required()->maxLength(150),
-                                TextInput::make('nip')->label('NIP')->placeholder('Kosongkan jika Mitra')->extraAttributes(['class' => 'font-mono-nomor'])->maxLength(40),
-                                TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
-                            ]),
-                        ]),
 
                     Actions::make([
                         Action::make('preview_surat_tugas_modal')
@@ -298,6 +338,7 @@ class SuratTugasResource extends Resource
                             ->label('Pratinjau Draf SPD (A4)')
                             ->icon(Heroicon::OutlinedDocumentText)
                             ->color('info')
+                            ->visible(fn ($get) => static::hasPegawaiPeserta($get))
                             ->modalHeading('Pratinjau Draf SPD (A4)')
                             ->modalDescription('Menampilkan pratinjau draf SPD untuk seluruh peserta pegawai yang dipilih. Klik "Buat" untuk menerbitkan nomor SPD resmi lalu mencetak atau mengunduh PDF / Word.')
                             ->modalWidth(Width::Screen)
@@ -354,7 +395,7 @@ class SuratTugasResource extends Resource
                     Textarea::make('st_menimbang')
                         ->label('Menimbang')
                         ->rows(3)
-                        ->afterStateHydrated(fn ($set, $record) => $set('st_menimbang', $record?->suratTugas?->menimbang ?: "a. bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;\nb. bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud"))
+                        ->afterStateHydrated(fn ($set, $record) => $set('st_menimbang', $record?->suratTugas?->menimbang ?: "a. Bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;\nb. Bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud"))
                         ->dehydrated(false),
                     Textarea::make('st_tugas')
                         ->label('Untuk (Uraian Tugas)')
@@ -483,6 +524,16 @@ class SuratTugasResource extends Resource
                 ViewAction::make()->label('Detail'),
                 EditAction::make()->label('Edit SPD'),
             ]);
+    }
+
+    public static function hasPegawaiPeserta(callable $get): bool
+    {
+        $list = $get('peserta_list') ?? [];
+        if (empty($list)) {
+            return true;
+        }
+
+        return collect($list)->contains(fn ($row) => ($row['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI');
     }
 
     public static function buildPreviewSuratTugas(callable $get): SuratTugas
