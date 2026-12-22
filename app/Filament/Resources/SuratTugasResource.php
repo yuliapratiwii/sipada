@@ -239,9 +239,22 @@ class SuratTugasResource extends Resource
                                     ->placeholder('Pilih pegawai...')
                                     ->searchable()
                                     ->live()
+                                    ->distinct()
                                     ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
                                     ->required(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
-                                    ->options(fn () => User::query()->where('aktif', true)->orderBy('name')->pluck('name', 'id'))
+                                    ->options(function ($get, $state) {
+                                        $selectedIds = collect($get('../../peserta_list') ?? [])
+                                            ->pluck('user_id')
+                                            ->filter(fn ($id) => filled($id) && (string) $id !== (string) $state)
+                                            ->map(fn ($id) => (int) $id)
+                                            ->all();
+
+                                        return User::query()
+                                            ->where('aktif', true)
+                                            ->when(! empty($selectedIds), fn ($q) => $q->whereNotIn('id', $selectedIds))
+                                            ->orderBy('name')
+                                            ->pluck('name', 'id');
+                                    })
                                     ->afterStateUpdated(function ($state, $set) {
                                         if ($state && ($u = User::find($state))) {
                                             $set('nama_mitra', $u->name);
@@ -286,25 +299,33 @@ class SuratTugasResource extends Resource
                             ->icon(Heroicon::OutlinedDocumentText)
                             ->color('info')
                             ->modalHeading('Pratinjau Draf SPD (A4)')
-                            ->modalDescription('Ini adalah pratinjau draf SPD untuk peserta pegawai pertama. Klik "Buat" untuk menerbitkan nomor SPD resmi lalu mencetak atau mengunduh PDF / Word.')
+                            ->modalDescription('Menampilkan pratinjau draf SPD untuk seluruh peserta pegawai yang dipilih. Klik "Buat" untuk menerbitkan nomor SPD resmi lalu mencetak atau mengunduh PDF / Word.')
                             ->modalWidth(Width::Screen)
                             ->modalSubmitAction(false)
                             ->modalCancelActionLabel('Tutup')
                             ->modalContent(function ($get) {
                                 $st = static::buildPreviewSuratTugas($get);
-                                $pegawaiPeserta = $st->peserta->first(fn ($p) => filled($p->nomor_spd)) ?? $st->peserta->first();
-                                if (! $pegawaiPeserta) {
-                                    $pegawaiPeserta = new SuratTugasPeserta(['nama_mitra' => 'Pegawai', 'nomor_spd' => '-']);
-                                    $pegawaiPeserta->setRelation('suratTugas', $st);
+                                $pegawaiList = $st->peserta->filter(fn ($p) => filled($p->nomor_spd))->values();
+                                if ($pegawaiList->isEmpty()) {
+                                    $dummy = new SuratTugasPeserta(['nama_mitra' => 'Pegawai', 'nomor_spd' => '-']);
+                                    $dummy->setRelation('suratTugas', $st);
+                                    $pegawaiList = collect([$dummy]);
                                 }
-                                $data = SpdDocxService::prepareData($pegawaiPeserta);
-                                $data['isPreview'] = true;
-                                $html = view('spd.cetak', $data)->render();
 
-                                return new HtmlString(
-                                    '<iframe srcdoc="' . e($html) . '" ' .
-                                    'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
-                                );
+                                $blocks = $pegawaiList->map(function ($peserta, $idx) use ($pegawaiList) {
+                                    $data = SpdDocxService::prepareData($peserta);
+                                    $data['isPreview'] = true;
+                                    $html = view('spd.cetak', $data)->render();
+                                    $height = $pegawaiList->count() > 1 ? '65vh' : 'calc(100vh - 220px)';
+                                    $badge = '<div class="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-200">'
+                                        . 'SPD #' . ($idx + 1) . ' — ' . e($peserta->nama_lengkap) . ' (' . e($peserta->nomor_spd) . ')'
+                                        . '</div>';
+
+                                    return $badge . '<iframe srcdoc="' . e($html) . '" ' .
+                                        'style="width:100%; height:' . $height . '; min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>';
+                                })->implode('<div style="height:20px;"></div>');
+
+                                return new HtmlString($blocks);
                             }),
                     ]),
                 ]),
@@ -470,7 +491,10 @@ class SuratTugasResource extends Resource
         $tgl = $get('tanggal_surat') ? \Carbon\Carbon::parse($get('tanggal_surat')) : now();
         $svc = app(PenomoranService::class);
         $nomorSt = $svc->pratinjauFormat('Surat Tugas', $kode, $tgl->year);
-        $nomorSpd = $svc->pratinjauSpd($kode, $tgl->year);
+        $lastSpd = (int) (UrutanNomor::query()
+            ->where('jenis_urutan', 'SPD')
+            ->where('tahun', $tgl->year)
+            ->value('nomor_terakhir') ?? 0);
 
         $st = new SuratTugas([
             'tanggal_surat' => $tgl,
@@ -490,18 +514,20 @@ class SuratTugasResource extends Resource
         $sk = new SuratKeluar(['nomor_lengkap' => $nomorSt]);
         $st->setRelation('suratKeluar', $sk);
 
+        $spdOffset = 0;
         $pesertaCollection = collect($get('peserta_list') ?? [])
             ->filter(fn (array $row) => filled($row['user_id'] ?? null) || filled($row['nama_mitra'] ?? null))
             ->values()
-            ->map(function (array $row) use ($st, $nomorSpd) {
+            ->map(function (array $row) use ($st, $svc, $kode, $tgl, $lastSpd, &$spdOffset) {
                 $isPegawai = ($row['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI';
+                $nomorSpd = $isPegawai ? $svc->formatSpd($lastSpd + (++$spdOffset), $kode, $tgl->year) : null;
                 $p = new SuratTugasPeserta([
                     'user_id' => $row['user_id'] ?? null,
                     'nama_mitra' => $row['nama_mitra'] ?? null,
                     'nip' => $row['nip'] ?? null,
                     'golongan' => $row['golongan'] ?? null,
                     'jabatan' => $row['jabatan'] ?? null,
-                    'nomor_spd' => $isPegawai ? $nomorSpd : null,
+                    'nomor_spd' => $nomorSpd,
                 ]);
             if (! empty($row['user_id']) && ($u = User::find($row['user_id']))) {
                 $p->setRelation('user', $u);

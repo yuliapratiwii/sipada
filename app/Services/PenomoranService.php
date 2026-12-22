@@ -129,9 +129,17 @@ class PenomoranService
 
         $pegawaiList = [];
         $mitraList = [];
+        $seenUserIds = [];
         foreach ($pesertaList as $p) {
             $isPegawai = ($p['tipe_peserta'] ?? (! empty($p['user_id']) ? 'PEGAWAI' : 'MITRA')) === 'PEGAWAI';
             if ($isPegawai) {
+                if (! empty($p['user_id'])) {
+                    $uid = (int) $p['user_id'];
+                    if (isset($seenUserIds[$uid])) {
+                        throw new InvalidArgumentException('Pegawai yang sama tidak boleh dipilih lebih dari satu kali dalam 1 Surat Tugas.');
+                    }
+                    $seenUserIds[$uid] = true;
+                }
                 $pegawaiList[] = $p;
             } else {
                 $mitraList[] = $p;

@@ -74,7 +74,52 @@ class ViewSuratTugas extends ViewRecord
 
     public function infolist(Schema $schema): Schema
     {
-        return $schema->components([
+        $allPeserta = $this->record?->suratTugas?->peserta()->with('user')->orderBy('id')->get()
+            ?? collect(array_filter([$this->record]));
+
+        $spdPreviewSections = $allPeserta
+            ->filter(fn ($p) => filled($p->nomor_spd))
+            ->values()
+            ->map(function ($p, $idx) {
+                $urutanLabel = $p->nomor_urut_spd ? '#' . str_pad((string) $p->nomor_urut_spd, 3, '0', STR_PAD_LEFT) . ' · ' : '';
+
+                return Section::make("Pratinjau Dokumen SPD (A4) — {$p->nama_lengkap}")
+                    ->description("{$urutanLabel}{$p->nomor_spd}")
+                    ->columnSpanFull()
+                    ->collapsible()
+                    ->collapsed()
+                    ->headerActions([
+                        ActionGroup::make([
+                            Action::make("print_spd_section_{$p->id}")
+                                ->label('Print')
+                                ->icon(Heroicon::OutlinedPrinter)
+                                ->url(route('spd.cetak', ['peserta' => $p, 'print' => 1]), true),
+                            Action::make("pdf_spd_section_{$p->id}")
+                                ->label('Download PDF')
+                                ->icon(Heroicon::OutlinedDocumentText)
+                                ->url(route('spd.pdf', $p), true),
+                            Action::make("docx_spd_section_{$p->id}")
+                                ->label('Download Word')
+                                ->icon(Heroicon::OutlinedDocumentArrowDown)
+                                ->url(route('spd.docx', $p), true),
+                        ])
+                            ->label('Unduh / Print')
+                            ->icon(Heroicon::OutlinedArrowDownTray)
+                            ->button()
+                            ->color('gray'),
+                    ])
+                    ->schema([
+                        TextEntry::make("preview_spd_{$p->id}")
+                            ->label('')
+                            ->state(new HtmlString(
+                                '<iframe src="' . e(route('spd.cetak', ['peserta' => $p, 'embed' => 1])) . '" ' .
+                                'style="width:100%; height:920px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                            )),
+                    ]);
+            })
+            ->all();
+
+        return $schema->components(array_merge([
             Section::make('Data Peserta & Nomor SPD')
                 ->columnSpanFull()
                 ->columns(3)
@@ -116,6 +161,34 @@ class ViewSuratTugas extends ViewRecord
                     TextEntry::make('suratTugas.tujuan')->label('Tujuan')->columnSpan(3),
                 ]),
 
+            Section::make('Semua Peserta & SPD dalam Surat Tugas Ini')
+                ->columnSpanFull()
+                ->visible(fn () => $allPeserta->count() > 1)
+                ->schema([
+                    TextEntry::make('daftar_peserta_surat_tugas')
+                        ->label('')
+                        ->state(function () use ($allPeserta) {
+                            $rows = $allPeserta->map(function ($p, $i) {
+                                $isCurrent = (int) $p->id === (int) $this->record?->id;
+                                $badge = $isCurrent
+                                    ? '<span class="ml-2 px-2 py-0.5 text-xs rounded bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">Sedang dibuka</span>'
+                                    : '';
+                                $spd = $p->nomor_spd
+                                    ? '<span class="font-mono-nomor font-semibold text-blue-700 dark:text-blue-300">' . e($p->nomor_spd) . '</span>'
+                                    : '<span class="text-slate-500">Mitra (Tanpa SPD)</span>';
+
+                                return '<div class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-slate-200 dark:border-slate-700 last:border-b-0">'
+                                    . '<div><strong>' . ($i + 1) . '. ' . e($p->nama_lengkap) . '</strong>'
+                                    . ($p->jabatan ? ' <span class="text-xs text-slate-500">(' . e($p->jabatan) . ')</span>' : '')
+                                    . $badge . '</div>'
+                                    . '<div class="text-sm">' . $spd . '</div>'
+                                    . '</div>';
+                            })->implode('');
+
+                            return new HtmlString('<div class="divide-y divide-slate-200 dark:divide-slate-700">' . $rows . '</div>');
+                        }),
+                ]),
+
             Section::make('Pratinjau Dokumen Surat Tugas (A4)')
                 ->columnSpanFull()
                 ->collapsible()
@@ -149,40 +222,6 @@ class ViewSuratTugas extends ViewRecord
                             'style="width:100%; height:920px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
                         )),
                 ]),
-
-            Section::make('Pratinjau Dokumen SPD (A4)')
-                ->columnSpanFull()
-                ->collapsible()
-                ->collapsed()
-                ->visible(fn ($record) => filled($record->nomor_spd))
-                ->headerActions([
-                    ActionGroup::make([
-                        Action::make('print_spd_section')
-                            ->label('Print')
-                            ->icon(Heroicon::OutlinedPrinter)
-                            ->url(fn ($record) => route('spd.cetak', ['peserta' => $record, 'print' => 1]), true),
-                        Action::make('pdf_spd_section')
-                            ->label('Download PDF')
-                            ->icon(Heroicon::OutlinedDocumentText)
-                            ->url(fn ($record) => route('spd.pdf', $record), true),
-                        Action::make('docx_spd_section')
-                            ->label('Download Word')
-                            ->icon(Heroicon::OutlinedDocumentArrowDown)
-                            ->url(fn ($record) => route('spd.docx', $record), true),
-                    ])
-                        ->label('Unduh / Print')
-                        ->icon(Heroicon::OutlinedArrowDownTray)
-                        ->button()
-                        ->color('gray'),
-                ])
-                ->schema([
-                    TextEntry::make('preview_spd')
-                        ->label('')
-                        ->state(fn ($record) => new HtmlString(
-                            '<iframe src="' . e(route('spd.cetak', ['peserta' => $record, 'embed' => 1])) . '" ' .
-                            'style="width:100%; height:920px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
-                        )),
-                ]),
-        ]);
+        ], $spdPreviewSections));
     }
 }
