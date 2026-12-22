@@ -54,6 +54,57 @@ class CreateSuratTugas extends CreateRecord
             ->body('Setiap peserta telah dicatat pada barisnya masing-masing.');
     }
 
+    protected function getCreateFormAction(): \Filament\Actions\Action
+    {
+        return parent::getCreateFormAction()
+            ->disabled(fn () => ! $this->isFormReady())
+            ->tooltip(fn () => $this->isFormReady() ? null : 'Lengkapi semua kolom wajib (*) terlebih dahulu');
+    }
+
+    public function isFormReady(): bool
+    {
+        $data = $this->data ?? [];
+        if (blank($data['jenis'] ?? null) || blank($data['tanggal_surat'] ?? null) || blank($data['kode_arsip'] ?? null)) {
+            return false;
+        }
+
+        $peserta = collect($data['peserta_list'] ?? []);
+        if ($peserta->isEmpty()) {
+            return false;
+        }
+
+        $hasPegawai = false;
+        $allHaveTugas = true;
+
+        foreach ($peserta as $row) {
+            $isPegawai = ($row['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI';
+            if ($isPegawai) {
+                $hasPegawai = true;
+                if (blank($row['user_id'] ?? null) || blank($row['nama_mitra'] ?? null)) {
+                    return false;
+                }
+                $allHaveTugas = false;
+            } else {
+                if (blank($row['nama_mitra'] ?? null)) {
+                    return false;
+                }
+                if (blank($row['tugas'] ?? null)) {
+                    $allHaveTugas = false;
+                }
+            }
+        }
+
+        if (! $allHaveTugas && blank($data['tugas'] ?? null)) {
+            return false;
+        }
+
+        if ($hasPegawai && (blank($data['tujuan'] ?? null) || blank($data['tempat_berangkat'] ?? null) || blank($data['tempat_kembali'] ?? null))) {
+            return false;
+        }
+
+        return true;
+    }
+
     protected function onValidationError(ValidationException $exception): void
     {
         Notification::make()

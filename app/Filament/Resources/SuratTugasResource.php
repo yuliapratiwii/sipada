@@ -261,31 +261,28 @@ class SuratTugasResource extends Resource
                                             $set('jabatan', $u->jabatan);
                                         }
                                     }),
+
+                                TextInput::make('tugas')
+                                    ->label('Tugas Khusus Mitra (Opsional)')
+                                    ->placeholder('Kosongkan jika sama dengan form di bawah')
+                                    ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'MITRA')
+                                    ->live(onBlur: true)
+                                    ->maxLength(500),
                             ]),
 
-                            Grid::make(['default' => 1, 'md' => 3])->schema([
-                                TextInput::make('nama_mitra')->label('Nama Lengkap')->required()->maxLength(150),
-                                TextInput::make('nip')
-                                    ->label('NIP')
-                                    ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
-                                    ->extraAttributes(['class' => 'font-mono-nomor'])
-                                    ->maxLength(40),
-                                TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
-                            ]),
+                            Grid::make(['default' => 1, 'md' => 3])
+                                ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'PEGAWAI')
+                                ->schema([
+                                    TextInput::make('nama_mitra')->label('Nama Lengkap')->live(onBlur: true)->required()->maxLength(150),
+                                    TextInput::make('nip')->label('NIP')->extraAttributes(['class' => 'font-mono-nomor'])->maxLength(40),
+                                    TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
+                                ]),
 
                             Grid::make(['default' => 1, 'md' => 2])
                                 ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'MITRA')
                                 ->schema([
-                                    TextInput::make('tugas')
-                                        ->label('Tugas Khusus Mitra (Opsional)')
-                                        ->placeholder('Kosongkan jika sama dengan form Informasi Surat Tugas')
-                                        ->live(onBlur: true)
-                                        ->maxLength(500),
-                                    TextInput::make('tujuan')
-                                        ->label('Tujuan Khusus Mitra (Opsional)')
-                                        ->placeholder('Kosongkan jika sama dengan form Informasi Surat Tugas')
-                                        ->live(onBlur: true)
-                                        ->maxLength(250),
+                                    TextInput::make('nama_mitra')->label('Nama Lengkap')->live(onBlur: true)->required()->maxLength(150),
+                                    TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
                                 ]),
                         ]),
                 ]),
@@ -395,16 +392,11 @@ class SuratTugasResource extends Resource
 
                     Textarea::make('tugas')
                         ->label('Untuk (Uraian Tugas Default)')
-                        ->helperText('Mengisi bagian "Untuk" pada Surat Tugas (dan "Maksud" di SPD). Disembunyikan otomatis jika semua Mitra sudah punya uraian tugas sendiri.')
+                        ->helperText('Mengisi bagian "Untuk" pada Surat Tugas (dan "Maksud" di SPD). Otomatis hilang jika semua Mitra sudah punya uraian tugas sendiri.')
+                        ->live(onBlur: true)
                         ->visible(fn ($get) => ! static::allParticipantsHaveField($get, 'tugas'))
                         ->required(fn ($get) => ! static::allParticipantsHaveField($get, 'tugas'))
                         ->rows(3),
-
-                    TextInput::make('tujuan')
-                        ->label('Tujuan / Lokasi Default')
-                        ->visible(fn ($get) => ! static::allParticipantsHaveField($get, 'tujuan'))
-                        ->required(fn ($get) => ! static::allParticipantsHaveField($get, 'tujuan'))
-                        ->maxLength(500),
 
                     Actions::make([
                         Action::make('preview_surat_tugas_modal')
@@ -479,6 +471,13 @@ class SuratTugasResource extends Resource
                     ]),
 
                     Grid::make(2)->schema([
+                        TextInput::make('tujuan')
+                            ->label('Tujuan / Lokasi Perjalanan')
+                            ->live(onBlur: true)
+                            ->required(fn ($get) => static::hasPegawaiPeserta($get))
+                            ->maxLength(500)
+                            ->columnSpan(2),
+
                         TextInput::make('tempat_berangkat')
                             ->label('Tempat Keberangkatan')
                             ->default('BPS Kota Lubuklinggau')
@@ -842,30 +841,42 @@ class SuratTugasResource extends Resource
 
     public static function renderPreviewSwitcher(array $items, string $selectLabel): HtmlString
     {
+        $openNewTabBtn = '<button type="button" '
+            . 'x-on:click="const frames = $el.closest(\'.sipada-preview-wrap\').querySelectorAll(\'iframe[data-preview-idx]\'); '
+            . 'let target = frames[0]; frames.forEach(f => { if (Number(f.dataset.previewIdx) === active) target = f; }); '
+            . 'if (target) { const w = window.open(\'\', \'_blank\'); if (w) { w.document.open(); w.document.write(target.getAttribute(\'srcdoc\') || \'\'); w.document.close(); } }" '
+            . 'class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shrink-0">'
+            . 'Buka di Tab Baru'
+            . '</button>';
+
         if (count($items) <= 1) {
             $html = $items[0]['html'] ?? '';
 
             return new HtmlString(
-                '<iframe srcdoc="' . e($html) . '" ' .
-                'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                '<div x-data="{ active: 0 }" class="sipada-preview-wrap space-y-2">'
+                . '<div class="flex justify-end">' . $openNewTabBtn . '</div>'
+                . '<iframe data-preview-idx="0" srcdoc="' . e($html) . '" '
+                . 'style="width:100%; height:calc(100vh - 250px); min-height:260px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                . '</div>'
             );
         }
 
         $options = collect($items)->map(fn ($item, $i) => '<option value="' . $i . '">' . e($item['label']) . '</option>')->implode('');
         $frames = collect($items)->map(function ($item, $i) {
             return '<div x-show="active === ' . $i . '" x-cloak>'
-                . '<iframe srcdoc="' . e($item['html']) . '" '
+                . '<iframe data-preview-idx="' . $i . '" srcdoc="' . e($item['html']) . '" '
                 . 'style="width:100%; height:calc(100vh - 275px); min-height:260px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
                 . '</div>';
         })->implode('');
 
         return new HtmlString(
-            '<div x-data="{ active: 0 }" class="space-y-3">'
+            '<div x-data="{ active: 0 }" class="sipada-preview-wrap space-y-3">'
             . '<div class="flex flex-wrap items-center gap-3 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">'
             . '<label class="text-xs font-semibold text-slate-700 dark:text-slate-200">' . e($selectLabel) . ':</label>'
             . '<select x-model.number="active" class="flex-1 min-w-[240px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm text-slate-800 dark:text-slate-100">'
             . $options
             . '</select>'
+            . $openNewTabBtn
             . '</div>'
             . $frames
             . '</div>'
