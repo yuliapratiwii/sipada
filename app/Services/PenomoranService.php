@@ -147,11 +147,9 @@ class PenomoranService
         }
 
         $this->ensureSequenceRow('SURAT_TUGAS', $tahun);
-        if (! empty($pegawaiList)) {
-            $this->ensureSequenceRow('SURAT_BERSAMA', $tahun);
-            if ($terbitkanSpd) {
-                $this->ensureSequenceRow('SPD', $tahun);
-            }
+        $this->ensureSequenceRow('SURAT_BERSAMA', $tahun);
+        if (! empty($pegawaiList) && $terbitkanSpd) {
+            $this->ensureSequenceRow('SPD', $tahun);
         }
 
         return DB::transaction(function () use ($dataSurat, $pegawaiList, $mitraList, $tanggalSurat, $tahun, $kodeArsip, $terbitkanSpd, $userId, $ip) {
@@ -232,22 +230,44 @@ class PenomoranService
                 );
             }
 
-            // Setiap Mitra dibuatkan baris surat_tugas terpisah: tetap dapat no_urut, tanpa nomor ST & tanpa SPD
+            // Setiap Mitra dibuatkan baris surat_tugas & nomor Surat Tugas terpisah (tanpa SPD)
             foreach ($mitraList as $m) {
                 $tglMitra = ! empty($m['tanggal_surat']) ? Carbon::parse($m['tanggal_surat']) : $tanggalSurat;
                 $tahunMitra = (int) $tglMitra->year;
                 $this->ensureSequenceRow('SURAT_TUGAS', $tahunMitra);
+                $this->ensureSequenceRow('SURAT_BERSAMA', $tahunMitra);
+
+                $tugasMitra = filled($m['tugas'] ?? null) ? $m['tugas'] : ($dataSurat['tugas'] ?? '-');
+                $tujuanMitra = filled($m['tujuan'] ?? null) ? $m['tujuan'] : ($dataSurat['tujuan'] ?? null);
+
+                $urutStMitra = $this->nextSequence('SURAT_BERSAMA', $tahunMitra);
+                $nomorStMitra = $this->formatNomor('Surat Tugas', $urutStMitra, $kodeArsip, $tahunMitra);
+
+                $suratKeluarMitra = SuratKeluar::query()->create([
+                    'jenis' => 'Surat Tugas',
+                    'jenis_urutan' => 'SURAT_BERSAMA',
+                    'tahun' => $tahunMitra,
+                    'nomor_urut' => $urutStMitra,
+                    'nomor_lengkap' => $nomorStMitra,
+                    'tanggal_surat' => $tglMitra->toDateString(),
+                    'alamat_tujuan' => $tujuanMitra,
+                    'perihal' => $tugasMitra,
+                    'kode_arsip' => $kodeArsip,
+                    'penyusun_id' => $userId,
+                    'status' => SuratKeluar::STATUS_DRAF_NOMOR,
+                ]);
+
                 $noUrutMitra = $this->nextSequence('SURAT_TUGAS', $tahunMitra);
                 $stMitra = SuratTugas::query()->create([
                     'no_urut' => $noUrutMitra,
-                    'surat_keluar_id' => null,
+                    'surat_keluar_id' => $suratKeluarMitra->id,
                     'tanggal_surat' => $tglMitra->toDateString(),
                     'jenis' => $dataSurat['jenis'],
                     'sumber_anggaran' => $dataSurat['sumber_anggaran'] ?? 'DIPA',
                     'mak' => $dataSurat['mak'] ?? null,
                     'menimbang' => filled($m['menimbang'] ?? null) ? $m['menimbang'] : ($dataSurat['menimbang'] ?? null),
-                    'tugas' => filled($m['tugas'] ?? null) ? $m['tugas'] : ($dataSurat['tugas'] ?? '-'),
-                    'tujuan' => filled($m['tujuan'] ?? null) ? $m['tujuan'] : ($dataSurat['tujuan'] ?? null),
+                    'tugas' => $tugasMitra,
+                    'tujuan' => $tujuanMitra,
                     'tempat_berangkat' => $dataSurat['tempat_berangkat'] ?? 'BPS Kota Lubuklinggau',
                     'tempat_kembali' => $dataSurat['tempat_kembali'] ?? 'BPS Kota Lubuklinggau',
                     'angkutan' => $dataSurat['angkutan'] ?? null,
@@ -261,7 +281,7 @@ class PenomoranService
                     'surat_tugas_id' => $stMitra->id,
                     'user_id' => null,
                     'nama_mitra' => $m['nama_mitra'] ?? null,
-                    'nip' => $m['nip'] ?? null,
+                    'nip' => null,
                     'golongan' => $m['golongan'] ?? null,
                     'jabatan' => $m['jabatan'] ?? 'Mitra Statistik',
                     'nomor_spd' => null,
@@ -272,7 +292,10 @@ class PenomoranService
                     'CATAT_TUGAS_MITRA',
                     'surat_tugas',
                     $stMitra->id,
-                    ['nama_mitra' => $m['nama_mitra'] ?? '-'],
+                    [
+                        'nama_mitra' => $m['nama_mitra'] ?? '-',
+                        'nomor_surat_tugas' => $nomorStMitra,
+                    ],
                     $userId,
                     $ip
                 );

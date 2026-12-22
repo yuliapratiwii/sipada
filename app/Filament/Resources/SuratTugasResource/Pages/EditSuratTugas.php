@@ -18,8 +18,10 @@ class EditSuratTugas extends EditRecord
 
         if ($record->suratTugas) {
             $record->suratTugas->update([
+                'tanggal_surat' => $this->data['st_tanggal_surat'] ?? $record->suratTugas->tanggal_surat,
                 'menimbang' => $this->data['st_menimbang'] ?? $record->suratTugas->menimbang,
                 'tugas' => $this->data['st_tugas'] ?? $record->suratTugas->tugas,
+                'tujuan' => $this->data['st_tujuan'] ?? $record->suratTugas->tujuan,
             ]);
         }
 

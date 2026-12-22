@@ -69,12 +69,13 @@ test('tes konkurensi 50 proses paralel di MySQL menghasilkan 50 nomor unik berur
 test('tes surat tugas dengan 5 pegawai menghasilkan 1 nomor surat tugas dan 5 nomor SPD unik dalam satu transaksi', function () {
     $service = app(PenomoranService::class);
 
+    $users = User::factory()->count(5)->create();
     $peserta = [];
-    for ($i = 1; $i <= 5; $i++) {
+    foreach ($users as $i => $u) {
         $peserta[] = [
             'tipe_peserta' => 'PEGAWAI',
-            'user_id' => $this->user->id,
-            'nama_mitra' => "Pegawai {$i}",
+            'user_id' => $u->id,
+            'nama_mitra' => $u->name,
             'jabatan' => 'Statistisi',
         ];
     }
@@ -103,8 +104,9 @@ test('tes surat tugas dengan 5 pegawai menghasilkan 1 nomor surat tugas dan 5 no
     ]);
 });
 
-test('tes surat tugas campuran pegawai dan mitra hanya menerbitkan SPD untuk pegawai serta memisahkan baris mitra tanpa nomor ST', function () {
+test('tes surat tugas campuran pegawai dan mitra hanya menerbitkan SPD untuk pegawai serta memisahkan baris mitra dengan nomor ST masing-masing', function () {
     $service = app(PenomoranService::class);
+    $pegawai2 = User::factory()->create();
 
     $suratTugas = $service->terbitkanSuratTugas([
         'jenis' => 'Translok',
@@ -118,7 +120,7 @@ test('tes surat tugas campuran pegawai dan mitra hanya menerbitkan SPD untuk peg
         ['tipe_peserta' => 'PEGAWAI', 'user_id' => $this->user->id, 'nama_mitra' => 'Pegawai A', 'jabatan' => 'Statistisi'],
         ['tipe_peserta' => 'MITRA', 'nama_mitra' => 'Mitra B1', 'jabatan' => 'Mitra Statistik'],
         ['tipe_peserta' => 'MITRA', 'nama_mitra' => 'Mitra B2', 'jabatan' => 'Mitra Statistik'],
-        ['tipe_peserta' => 'PEGAWAI', 'user_id' => $this->user->id, 'nama_mitra' => 'Pegawai C', 'jabatan' => 'Statistisi'],
+        ['tipe_peserta' => 'PEGAWAI', 'user_id' => $pegawai2->id, 'nama_mitra' => 'Pegawai C', 'jabatan' => 'Statistisi'],
     ], $this->user->id, '127.0.0.1');
 
     // Pegawai berada di 1 surat tugas dengan 2 SPD
@@ -127,11 +129,19 @@ test('tes surat tugas campuran pegawai dan mitra hanya menerbitkan SPD untuk peg
     expect($pesertaPegawai[0]->nomor_spd)->toBe('001/16740/SPD/VS.350/2026');
     expect($pesertaPegawai[1]->nomor_spd)->toBe('002/16740/SPD/VS.350/2026');
 
-    // 2 Mitra dibuatkan 2 baris surat_tugas terpisah tanpa nomor surat tugas & tanpa SPD, tapi tetap punya no_urut
-    $mitraTasks = \App\Models\SuratTugas::query()->whereNull('surat_keluar_id')->with('peserta')->orderBy('no_urut')->get();
+    // 2 Mitra dibuatkan 2 baris surat_tugas terpisah, masing-masing punya nomor surat tugas & no_urut, tanpa SPD
+    $mitraTasks = \App\Models\SuratTugas::query()
+        ->where('id', '!=', $suratTugas->id)
+        ->with(['suratKeluar', 'peserta'])
+        ->orderBy('no_urut')
+        ->get();
     expect($mitraTasks)->toHaveCount(2);
     expect($mitraTasks[0]->no_urut)->toBe(2);
     expect($mitraTasks[1]->no_urut)->toBe(3);
+    expect($mitraTasks[0]->suratKeluar)->not->toBeNull();
+    expect($mitraTasks[1]->suratKeluar)->not->toBeNull();
+    expect($mitraTasks[0]->suratKeluar->nomor_lengkap)->toBe('B-002/16740/VS.350/2026');
+    expect($mitraTasks[1]->suratKeluar->nomor_lengkap)->toBe('B-003/16740/VS.350/2026');
     expect($mitraTasks[0]->peserta->first()->nomor_spd)->toBeNull();
     expect($mitraTasks[1]->peserta->first()->nomor_spd)->toBeNull();
 });

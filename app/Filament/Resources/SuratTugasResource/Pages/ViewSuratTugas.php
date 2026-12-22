@@ -99,7 +99,7 @@ class ViewSuratTugas extends ViewRecord
                 ->button()
                 ->visible(fn () => filled($this->record->nomor_spd)),
 
-            EditAction::make()->label('Edit Peserta & SPD'),
+            EditAction::make()->label(fn () => filled($this->record?->nomor_spd) ? 'Edit Surat Tugas & SPD' : 'Edit Surat Tugas'),
         ];
     }
 

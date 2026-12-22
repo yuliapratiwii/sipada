@@ -370,7 +370,8 @@ class SuratTugasResource extends Resource
                                 return new HtmlString(
                                     '<div class="p-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-slate-800 dark:border-slate-700 text-xs space-y-1">' .
                                     '<div>No. Urut List: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">#' . e((string) $nextUrut) . '</span></div>' .
-                                    '<div class="text-slate-600 dark:text-slate-300">Peserta Mitra Statistik: setiap mitra mendapat No. Urut terpisah tanpa No. SPD.</div>' .
+                                    '<div>No. Surat Tugas: <span class="font-mono-nomor font-semibold text-blue-800 dark:text-blue-200">' . e($st) . '</span></div>' .
+                                    '<div class="text-slate-600 dark:text-slate-300">Peserta Mitra Statistik: masing-masing mendapat No. Surat Tugas tersendiri, tanpa No. SPD.</div>' .
                                     '</div>'
                                 );
                             }
@@ -534,37 +535,64 @@ class SuratTugasResource extends Resource
                     ]),
                 ]),
 
-            // Form saat EDIT (edit 1 baris peserta / Kepada, SPD, serta Menimbang & Untuk)
-            Section::make('Edit Data Peserta (Kepada) & Nomor SPD')
+            // Form saat EDIT (menyesuaikan: jika tidak ada SPD, hanya edit Surat Tugas & peserta)
+            Section::make(fn ($record) => filled($record?->nomor_spd) ? 'Edit Data Peserta (Kepada) & Nomor SPD' : 'Edit Data Peserta (Kepada)')
                 ->columnSpanFull()
                 ->visibleOn('edit')
-                ->columns(3)
+                ->columns(2)
                 ->schema([
                     TextInput::make('nama_mitra')->label('Nama Lengkap (Kepada)')->required()->maxLength(150),
-                    TextInput::make('nip')->label('NIP')->maxLength(40),
                     TextInput::make('jabatan')->label('Jabatan (Kepada)')->maxLength(120),
-                    TextInput::make('nomor_urut_spd')->label('No. Urut SPD')->numeric(),
+                    TextInput::make('nip')
+                        ->label('NIP')
+                        ->visible(fn ($record) => filled($record?->user_id))
+                        ->maxLength(40),
+                    TextInput::make('nomor_urut_spd')
+                        ->label('No. Urut SPD')
+                        ->numeric()
+                        ->visible(fn ($record) => filled($record?->nomor_spd)),
                     TextInput::make('nomor_spd')
                         ->label('Nomor SPD')
+                        ->visible(fn ($record) => filled($record?->nomor_spd))
                         ->extraAttributes(['class' => 'font-mono-nomor'])
                         ->maxLength(120)
                         ->columnSpan(2),
                 ]),
 
-            Section::make('Edit Isi Surat Tugas (Menimbang & Untuk)')
+            Section::make('Edit Surat Tugas')
                 ->columnSpanFull()
                 ->visibleOn('edit')
+                ->columns(2)
                 ->schema([
+                    Placeholder::make('st_nomor_info')
+                        ->label('Nomor Surat Tugas')
+                        ->content(fn ($record) => $record?->suratTugas?->suratKeluar?->nomor_lengkap ?? '-'),
+                    DatePicker::make('st_tanggal_surat')
+                        ->label('Tanggal Surat Tugas')
+                        ->native(false)
+                        ->displayFormat('d/m/Y')
+                        ->closeOnDateSelection()
+                        ->required()
+                        ->afterStateHydrated(fn ($set, $record) => $set('st_tanggal_surat', $record?->suratTugas?->tanggal_surat))
+                        ->dehydrated(false),
                     Textarea::make('st_menimbang')
                         ->label('Menimbang')
                         ->rows(3)
+                        ->columnSpan(2)
                         ->afterStateHydrated(fn ($set, $record) => $set('st_menimbang', $record?->suratTugas?->menimbang ?: "a. Bahwa dalam rangka pelaksanaan kegiatan BPS Kota Lubuk Linggau;\nb. Bahwa nama yang tersebut dalam surat ini ditugaskan untuk mengikuti kegiatan dimaksud"))
                         ->dehydrated(false),
                     Textarea::make('st_tugas')
                         ->label('Untuk (Uraian Tugas)')
                         ->rows(3)
+                        ->columnSpan(2)
                         ->required()
                         ->afterStateHydrated(fn ($set, $record) => $set('st_tugas', $record?->suratTugas?->tugas))
+                        ->dehydrated(false),
+                    TextInput::make('st_tujuan')
+                        ->label('Tujuan / Lokasi')
+                        ->maxLength(500)
+                        ->columnSpan(2)
+                        ->afterStateHydrated(fn ($set, $record) => $set('st_tujuan', $record?->suratTugas?->tujuan))
                         ->dehydrated(false),
                 ]),
         ]);
@@ -685,7 +713,7 @@ class SuratTugasResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make()->label('Detail'),
-                EditAction::make()->label('Edit SPD'),
+                EditAction::make()->label(fn ($record) => filled($record->nomor_spd) ? 'Edit SPD' : 'Edit ST'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
