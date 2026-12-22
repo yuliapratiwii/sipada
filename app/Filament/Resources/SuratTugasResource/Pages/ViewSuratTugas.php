@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\SuratTugasResource\Pages;
 
 use App\Filament\Resources\SuratTugasResource;
+use App\Http\Controllers\SuratTugasDokumenController;
+use App\Models\SuratTugas;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -19,7 +21,36 @@ class ViewSuratTugas extends ViewRecord
 
     protected function getHeaderActions(): array
     {
+        $batchIds = session('batch_surat_tugas_ids', []);
+        $hasBatch = is_array($batchIds)
+            && count($batchIds) > 1
+            && in_array($this->record->surat_tugas_id, $batchIds, true);
+
         return [
+            ActionGroup::make([
+                Action::make('download_batch_st_docx')
+                    ->label('Download Semua (.zip Word)')
+                    ->icon(Heroicon::OutlinedDocumentArrowDown)
+                    ->action(function () use ($batchIds) {
+                        $list = SuratTugas::with(['suratKeluar', 'peserta.user'])->whereIn('id', $batchIds)->orderBy('id')->get();
+
+                        return SuratTugasDokumenController::downloadZipSuratTugas($list, 'docx');
+                    }),
+                Action::make('download_batch_st_pdf')
+                    ->label('Download Semua (.zip PDF)')
+                    ->icon(Heroicon::OutlinedDocumentText)
+                    ->action(function () use ($batchIds) {
+                        $list = SuratTugas::with(['suratKeluar', 'peserta.user'])->whereIn('id', $batchIds)->orderBy('id')->get();
+
+                        return SuratTugasDokumenController::downloadZipSuratTugas($list, 'pdf');
+                    }),
+            ])
+                ->label('Semua (' . count($batchIds) . ' Surat Tugas)')
+                ->icon(Heroicon::OutlinedArchiveBoxArrowDown)
+                ->color('success')
+                ->button()
+                ->visible($hasBatch),
+
             ActionGroup::make([
                 Action::make('preview_surat_tugas')
                     ->label('Pratinjau A4')

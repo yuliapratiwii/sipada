@@ -157,6 +157,7 @@ class PenomoranService
         return DB::transaction(function () use ($dataSurat, $pegawaiList, $mitraList, $tanggalSurat, $tahun, $kodeArsip, $terbitkanSpd, $userId, $ip) {
             $primarySuratTugas = null;
             $spdNumbers = [];
+            $createdIds = [];
 
             if (! empty($pegawaiList)) {
                 $urutSt = $this->nextSequence('SURAT_BERSAMA', $tahun);
@@ -194,6 +195,7 @@ class PenomoranService
                     'tanggal_selesai' => $dataSurat['tanggal_selesai'] ?? null,
                     'lembar_visum' => $dataSurat['lembar_visum'] ?? null,
                 ]);
+                $createdIds[] = $primarySuratTugas->id;
 
                 foreach ($pegawaiList as $p) {
                     $urutSpd = null;
@@ -232,24 +234,28 @@ class PenomoranService
 
             // Setiap Mitra dibuatkan baris surat_tugas terpisah: tetap dapat no_urut, tanpa nomor ST & tanpa SPD
             foreach ($mitraList as $m) {
-                $noUrutMitra = $this->nextSequence('SURAT_TUGAS', $tahun);
+                $tglMitra = ! empty($m['tanggal_surat']) ? Carbon::parse($m['tanggal_surat']) : $tanggalSurat;
+                $tahunMitra = (int) $tglMitra->year;
+                $this->ensureSequenceRow('SURAT_TUGAS', $tahunMitra);
+                $noUrutMitra = $this->nextSequence('SURAT_TUGAS', $tahunMitra);
                 $stMitra = SuratTugas::query()->create([
                     'no_urut' => $noUrutMitra,
                     'surat_keluar_id' => null,
-                    'tanggal_surat' => $tanggalSurat->toDateString(),
+                    'tanggal_surat' => $tglMitra->toDateString(),
                     'jenis' => $dataSurat['jenis'],
                     'sumber_anggaran' => $dataSurat['sumber_anggaran'] ?? 'DIPA',
                     'mak' => $dataSurat['mak'] ?? null,
-                    'menimbang' => $dataSurat['menimbang'] ?? null,
-                    'tugas' => $dataSurat['tugas'],
-                    'tujuan' => $dataSurat['tujuan'] ?? null,
+                    'menimbang' => filled($m['menimbang'] ?? null) ? $m['menimbang'] : ($dataSurat['menimbang'] ?? null),
+                    'tugas' => filled($m['tugas'] ?? null) ? $m['tugas'] : ($dataSurat['tugas'] ?? '-'),
+                    'tujuan' => filled($m['tujuan'] ?? null) ? $m['tujuan'] : ($dataSurat['tujuan'] ?? null),
                     'tempat_berangkat' => $dataSurat['tempat_berangkat'] ?? 'BPS Kota Lubuklinggau',
                     'tempat_kembali' => $dataSurat['tempat_kembali'] ?? 'BPS Kota Lubuklinggau',
                     'angkutan' => $dataSurat['angkutan'] ?? null,
-                    'tanggal_mulai' => $dataSurat['tanggal_mulai'] ?? null,
-                    'tanggal_selesai' => $dataSurat['tanggal_selesai'] ?? null,
+                    'tanggal_mulai' => $dataSurat['tanggal_mulai'] ?? $tglMitra->toDateString(),
+                    'tanggal_selesai' => $dataSurat['tanggal_selesai'] ?? $tglMitra->toDateString(),
                     'lembar_visum' => $dataSurat['lembar_visum'] ?? null,
                 ]);
+                $createdIds[] = $stMitra->id;
 
                 SuratTugasPeserta::query()->create([
                     'surat_tugas_id' => $stMitra->id,
@@ -274,7 +280,10 @@ class PenomoranService
                 $primarySuratTugas ??= $stMitra;
             }
 
-            return $primarySuratTugas->load(['suratKeluar', 'peserta.user']);
+            $result = $primarySuratTugas->load(['suratKeluar', 'peserta.user']);
+            $result->setAttribute('batch_surat_tugas_ids', $createdIds);
+
+            return $result;
         }, 3);
     }
 

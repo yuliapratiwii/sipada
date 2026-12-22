@@ -6,6 +6,7 @@ use App\Filament\Resources\SuratTugasResource\Pages\CreateSuratTugas;
 use App\Filament\Resources\SuratTugasResource\Pages\EditSuratTugas;
 use App\Filament\Resources\SuratTugasResource\Pages\ListSuratTugas;
 use App\Filament\Resources\SuratTugasResource\Pages\ViewSuratTugas;
+use App\Http\Controllers\SuratTugasDokumenController;
 use App\Models\KodeArsip;
 use App\Models\SuratKeluar;
 use App\Models\SuratTugas;
@@ -16,6 +17,8 @@ use App\Services\PenomoranService;
 use App\Services\SpdDocxService;
 use App\Services\SuratTugasDocxService;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -38,11 +41,13 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -86,15 +91,22 @@ class SuratTugasResource extends Resource
                             $spreadsheet = new Spreadsheet();
                             $sheet = $spreadsheet->getActiveSheet();
                             $sheet->setTitle('Daftar Mitra');
-                            $sheet->setCellValue('A1', 'nama_lengkap');
-                            $sheet->setCellValue('B1', 'jabatan');
-                            $sheet->setCellValue('A2', 'Budi Santoso');
-                            $sheet->setCellValue('B2', 'Mitra Statistik');
-                            $sheet->setCellValue('A3', 'Siti Aminah');
-                            $sheet->setCellValue('B3', 'Petugas Pendataan Lapangan');
-                            $sheet->getStyle('A1:B1')->getFont()->setBold(true);
-                            $sheet->getColumnDimension('A')->setWidth(32);
-                            $sheet->getColumnDimension('B')->setWidth(30);
+                            $headers = ['nama_lengkap', 'jabatan', 'uraian_tugas', 'tujuan', 'menimbang', 'tanggal_surat'];
+                            foreach ($headers as $colIdx => $h) {
+                                $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1) . '1';
+                                $sheet->setCellValue($cell, $h);
+                            }
+                            $sheet->fromArray([
+                                ['Budi Santoso', 'Mitra Statistik', 'Melakukan Pencacahan Lapangan Susenas Wilayah A', 'Kecamatan Lubuklinggau Timur I', '', '2026-12-22'],
+                                ['Siti Aminah', 'Petugas Pendataan Lapangan', '', '', '', ''],
+                            ], null, 'A2');
+                            $sheet->getStyle('A1:F1')->getFont()->setBold(true);
+                            $sheet->getColumnDimension('A')->setWidth(28);
+                            $sheet->getColumnDimension('B')->setWidth(26);
+                            $sheet->getColumnDimension('C')->setWidth(42);
+                            $sheet->getColumnDimension('D')->setWidth(28);
+                            $sheet->getColumnDimension('E')->setWidth(28);
+                            $sheet->getColumnDimension('F')->setWidth(16);
 
                             $tmp = tempnam(sys_get_temp_dir(), 'mitra_tpl_') . '.xlsx';
                             (new Xlsx($spreadsheet))->save($tmp);
@@ -107,7 +119,7 @@ class SuratTugasResource extends Resource
                         ->icon(Heroicon::OutlinedArrowUpTray)
                         ->color('info')
                         ->modalHeading('Impor Daftar Mitra Statistik dari Excel')
-                        ->modalDescription('Unggah file .xlsx / .xls / .csv dengan kolom nama_lengkap dan jabatan (opsional).')
+                        ->modalDescription('Kolom wajib: nama_lengkap. Kolom opsional: jabatan, uraian_tugas, tujuan, menimbang, tanggal_surat (kosongkan jika sama dengan form di bawah).')
                         ->form([
                             FileUpload::make('file_excel')
                                 ->label('File Excel / CSV Daftar Mitra')
@@ -133,15 +145,36 @@ class SuratTugasResource extends Resource
                             foreach ($rows as $i => $row) {
                                 $nama = trim((string) ($row[0] ?? ''));
                                 $jabatan = trim((string) ($row[1] ?? ''));
+                                $tugasKhusus = trim((string) ($row[2] ?? ''));
+                                $tujuanKhusus = trim((string) ($row[3] ?? ''));
+                                $menimbangKhusus = trim((string) ($row[4] ?? ''));
+                                $tglRaw = $row[5] ?? null;
+
                                 if ($nama === '' || ($i === 0 && in_array(strtolower($nama), ['nama', 'nama_lengkap', 'nama lengkap', 'nama mitra'], true))) {
                                     continue;
                                 }
+
+                                $tglKhusus = null;
+                                if (is_numeric($tglRaw) && (float) $tglRaw > 25000) {
+                                    $tglKhusus = ExcelDate::excelToDateTimeObject((float) $tglRaw)->format('Y-m-d');
+                                } elseif (filled($tglRaw)) {
+                                    try {
+                                        $tglKhusus = \Carbon\Carbon::parse((string) $tglRaw)->format('Y-m-d');
+                                    } catch (\Throwable) {
+                                        $tglKhusus = null;
+                                    }
+                                }
+
                                 $imported[(string) Str::uuid()] = [
                                     'tipe_peserta' => 'MITRA',
                                     'user_id' => null,
                                     'nama_mitra' => $nama,
                                     'nip' => null,
                                     'jabatan' => $jabatan !== '' ? $jabatan : 'Mitra Statistik',
+                                    'tugas' => $tugasKhusus !== '' ? $tugasKhusus : null,
+                                    'tujuan' => $tujuanKhusus !== '' ? $tujuanKhusus : null,
+                                    'menimbang' => $menimbangKhusus !== '' ? $menimbangKhusus : null,
+                                    'tanggal_surat' => $tglKhusus,
                                 ];
                             }
 
@@ -239,6 +272,19 @@ class SuratTugasResource extends Resource
                                     ->maxLength(40),
                                 TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
                             ]),
+
+                            Grid::make(['default' => 1, 'md' => 2])
+                                ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'MITRA')
+                                ->schema([
+                                    TextInput::make('tugas')
+                                        ->label('Tugas Khusus Mitra (Opsional)')
+                                        ->placeholder('Kosongkan jika sama dengan form Informasi Surat Tugas')
+                                        ->maxLength(500),
+                                    TextInput::make('tujuan')
+                                        ->label('Tujuan Khusus Mitra (Opsional)')
+                                        ->placeholder('Kosongkan jika sama dengan form Informasi Surat Tugas')
+                                        ->maxLength(250),
+                                ]),
                         ]),
                 ]),
 
@@ -345,12 +391,15 @@ class SuratTugasResource extends Resource
                         ->rows(3),
 
                     Textarea::make('tugas')
-                        ->label('Untuk (Uraian Tugas)')
-                        ->helperText('Mengisi bagian "Untuk" pada Surat Tugas dan "Maksud perjalanan dinas" pada SPD.')
-                        ->required()
+                        ->label('Untuk (Uraian Tugas Default)')
+                        ->helperText('Mengisi bagian "Untuk" pada Surat Tugas (dan "Maksud" di SPD). Boleh dikosongkan jika setiap Mitra sudah mengisi tugas khusus di atas.')
+                        ->required(fn ($get) => ! static::allParticipantsHaveField($get, 'tugas'))
                         ->rows(3),
 
-                    TextInput::make('tujuan')->label('Tujuan / Lokasi')->required()->maxLength(500),
+                    TextInput::make('tujuan')
+                        ->label('Tujuan / Lokasi Default')
+                        ->required(fn ($get) => ! static::allParticipantsHaveField($get, 'tujuan'))
+                        ->maxLength(500),
 
                     Actions::make([
                         Action::make('preview_surat_tugas_modal')
@@ -637,7 +686,56 @@ class SuratTugasResource extends Resource
             ->recordActions([
                 ViewAction::make()->label('Detail'),
                 EditAction::make()->label('Edit SPD'),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('bulk_download_st_docx')
+                        ->label('Download Semua Surat Tugas (.zip Word)')
+                        ->icon(Heroicon::OutlinedDocumentArrowDown)
+                        ->action(function (EloquentCollection $records) {
+                            $stList = $records->load('suratTugas.suratKeluar', 'suratTugas.peserta.user')
+                                ->pluck('suratTugas')
+                                ->filter()
+                                ->unique('id')
+                                ->values();
+
+                            return SuratTugasDokumenController::downloadZipSuratTugas($stList, 'docx');
+                        }),
+                    BulkAction::make('bulk_download_st_pdf')
+                        ->label('Download Semua Surat Tugas (.zip PDF)')
+                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->action(function (EloquentCollection $records) {
+                            $stList = $records->load('suratTugas.suratKeluar', 'suratTugas.peserta.user')
+                                ->pluck('suratTugas')
+                                ->filter()
+                                ->unique('id')
+                                ->values();
+
+                            return SuratTugasDokumenController::downloadZipSuratTugas($stList, 'pdf');
+                        }),
+                    BulkAction::make('bulk_download_spd_pdf')
+                        ->label('Download Semua SPD (.zip PDF)')
+                        ->icon(Heroicon::OutlinedPrinter)
+                        ->action(function (EloquentCollection $records) {
+                            $pesertaList = $records->load('suratTugas.suratKeluar', 'user')
+                                ->filter(fn ($p) => filled($p->nomor_spd));
+
+                            return SuratTugasDokumenController::downloadZipSpd($pesertaList, 'pdf');
+                        }),
+                ]),
             ]);
+    }
+
+    public static function allParticipantsHaveField(callable $get, string $field): bool
+    {
+        $list = collect($get('peserta_list') ?? [])
+            ->filter(fn ($r) => filled($r['user_id'] ?? null) || filled($r['nama_mitra'] ?? null));
+
+        if ($list->isEmpty()) {
+            return false;
+        }
+
+        return $list->every(fn ($r) => ($r['tipe_peserta'] ?? 'PEGAWAI') === 'MITRA' && filled($r[$field] ?? null));
     }
 
     public static function hasPegawaiPeserta(callable $get): bool

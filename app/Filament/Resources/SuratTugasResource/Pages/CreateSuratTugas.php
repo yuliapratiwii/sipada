@@ -36,6 +36,13 @@ class CreateSuratTugas extends CreateRecord
             request()->ip()
         );
 
+        $batchIds = $suratTugas->getAttribute('batch_surat_tugas_ids') ?? [];
+        if (count($batchIds) > 1) {
+            session()->put('batch_surat_tugas_ids', $batchIds);
+        } else {
+            session()->forget('batch_surat_tugas_ids');
+        }
+
         return $suratTugas->peserta()->firstOrFail();
     }
 
