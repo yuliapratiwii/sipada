@@ -279,10 +279,12 @@ class SuratTugasResource extends Resource
                                     TextInput::make('tugas')
                                         ->label('Tugas Khusus Mitra (Opsional)')
                                         ->placeholder('Kosongkan jika sama dengan form Informasi Surat Tugas')
+                                        ->live(onBlur: true)
                                         ->maxLength(500),
                                     TextInput::make('tujuan')
                                         ->label('Tujuan Khusus Mitra (Opsional)')
                                         ->placeholder('Kosongkan jika sama dengan form Informasi Surat Tugas')
+                                        ->live(onBlur: true)
                                         ->maxLength(250),
                                 ]),
                         ]),
@@ -393,12 +395,14 @@ class SuratTugasResource extends Resource
 
                     Textarea::make('tugas')
                         ->label('Untuk (Uraian Tugas Default)')
-                        ->helperText('Mengisi bagian "Untuk" pada Surat Tugas (dan "Maksud" di SPD). Boleh dikosongkan jika setiap Mitra sudah mengisi tugas khusus di atas.')
+                        ->helperText('Mengisi bagian "Untuk" pada Surat Tugas (dan "Maksud" di SPD). Disembunyikan otomatis jika semua Mitra sudah punya uraian tugas sendiri.')
+                        ->visible(fn ($get) => ! static::allParticipantsHaveField($get, 'tugas'))
                         ->required(fn ($get) => ! static::allParticipantsHaveField($get, 'tugas'))
                         ->rows(3),
 
                     TextInput::make('tujuan')
                         ->label('Tujuan / Lokasi Default')
+                        ->visible(fn ($get) => ! static::allParticipantsHaveField($get, 'tujuan'))
                         ->required(fn ($get) => ! static::allParticipantsHaveField($get, 'tujuan'))
                         ->maxLength(500),
 
@@ -408,20 +412,22 @@ class SuratTugasResource extends Resource
                             ->icon(Heroicon::OutlinedEye)
                             ->color('primary')
                             ->modalHeading('Pratinjau Draf Surat Tugas (A4)')
-                            ->modalDescription('Ini adalah pratinjau draf Surat Tugas. Klik "Buat" untuk mengunci nomor resmi lalu mencetak atau mengunduh PDF / Word.')
+                            ->modalDescription('Pilih peserta pada dropdown jika ada beberapa Surat Tugas terpisah. Klik "Buat" untuk mengunci nomor resmi lalu mengunduh atau mencetak.')
                             ->modalWidth(Width::Screen)
                             ->modalSubmitAction(false)
                             ->modalCancelActionLabel('Tutup')
                             ->modalContent(function ($get) {
-                                $st = static::buildPreviewSuratTugas($get);
-                                $data = SuratTugasDocxService::prepareData($st);
-                                $data['isPreview'] = true;
-                                $html = view('surat-tugas.cetak', $data)->render();
+                                $items = collect(static::buildPreviewSuratTugasList($get))->map(function (array $entry) {
+                                    $data = SuratTugasDocxService::prepareData($entry['st']);
+                                    $data['isPreview'] = true;
 
-                                return new HtmlString(
-                                    '<iframe srcdoc="' . e($html) . '" ' .
-                                    'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
-                                );
+                                    return [
+                                        'label' => $entry['label'],
+                                        'html' => view('surat-tugas.cetak', $data)->render(),
+                                    ];
+                                })->all();
+
+                                return static::renderPreviewSwitcher($items, 'Pilih Surat Tugas yang Ingin Dilihat');
                             }),
                     ]),
                 ]),
@@ -517,20 +523,17 @@ class SuratTugasResource extends Resource
                                     $pegawaiList = collect([$dummy]);
                                 }
 
-                                $blocks = $pegawaiList->map(function ($peserta, $idx) use ($pegawaiList) {
+                                $items = $pegawaiList->map(function ($peserta, $idx) {
                                     $data = SpdDocxService::prepareData($peserta);
                                     $data['isPreview'] = true;
-                                    $html = view('spd.cetak', $data)->render();
-                                    $height = $pegawaiList->count() > 1 ? '65vh' : 'calc(100vh - 220px)';
-                                    $badge = '<div class="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-200">'
-                                        . 'SPD #' . ($idx + 1) . ' — ' . e($peserta->nama_lengkap) . ' (' . e($peserta->nomor_spd) . ')'
-                                        . '</div>';
 
-                                    return $badge . '<iframe srcdoc="' . e($html) . '" ' .
-                                        'style="width:100%; height:' . $height . '; min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>';
-                                })->implode('<div style="height:20px;"></div>');
+                                    return [
+                                        'label' => ($idx + 1) . '. ' . $peserta->nama_lengkap . ' (' . $peserta->nomor_spd . ')',
+                                        'html' => view('spd.cetak', $data)->render(),
+                                    ];
+                                })->all();
 
-                                return new HtmlString($blocks);
+                                return static::renderPreviewSwitcher($items, 'Pilih SPD Pegawai yang Ingin Dilihat');
                             }),
                     ]),
                 ]),
@@ -774,6 +777,99 @@ class SuratTugasResource extends Resource
         }
 
         return collect($list)->contains(fn ($row) => ($row['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI');
+    }
+
+    public static function buildPreviewSuratTugasList(callable $get): array
+    {
+        $kode = $get('kode_arsip') ?: 'KP.650';
+        $tglDefault = $get('tanggal_surat') ? \Carbon\Carbon::parse($get('tanggal_surat')) : now();
+        $svc = app(PenomoranService::class);
+        $lastSt = (int) (UrutanNomor::query()
+            ->where('jenis_urutan', 'SURAT_BERSAMA')
+            ->where('tahun', $tglDefault->year)
+            ->value('nomor_terakhir') ?? 0);
+
+        $rows = collect($get('peserta_list') ?? [])
+            ->filter(fn (array $row) => filled($row['user_id'] ?? null) || filled($row['nama_mitra'] ?? null))
+            ->values();
+
+        $pegawaiRows = $rows->filter(fn ($r) => ($r['tipe_peserta'] ?? 'PEGAWAI') === 'PEGAWAI')->values();
+        $mitraRows = $rows->filter(fn ($r) => ($r['tipe_peserta'] ?? 'PEGAWAI') !== 'PEGAWAI')->values();
+
+        $items = [];
+        $stOffset = 0;
+
+        if ($pegawaiRows->isNotEmpty() || $mitraRows->isEmpty()) {
+            $st = static::buildPreviewSuratTugas($get);
+            $nomorSt = $svc->formatNomor('Surat Tugas', $lastSt + (++$stOffset), $kode, $tglDefault->year);
+            $st->setRelation('suratKeluar', new SuratKeluar(['nomor_lengkap' => $nomorSt]));
+            if ($pegawaiRows->isNotEmpty()) {
+                $st->setRelation('peserta', $st->peserta->filter(fn ($p) => filled($p->nomor_spd) || filled($p->user_id))->values());
+            }
+            $label = $pegawaiRows->count() > 1
+                ? 'Pegawai (' . $pegawaiRows->count() . ' orang) — ' . $nomorSt
+                : ($st->peserta->first()?->nama_lengkap ?? 'Surat Tugas') . ' — ' . $nomorSt;
+            $items[] = ['label' => $label, 'st' => $st];
+        }
+
+        foreach ($mitraRows as $idx => $row) {
+            $tglMitra = ! empty($row['tanggal_surat']) ? \Carbon\Carbon::parse($row['tanggal_surat']) : $tglDefault;
+            $nomorSt = $svc->formatNomor('Surat Tugas', $lastSt + (++$stOffset), $kode, $tglMitra->year);
+            $stMitra = new SuratTugas([
+                'tanggal_surat' => $tglMitra,
+                'jenis' => $get('jenis') ?: 'Perjadin Organik Dalam Kota',
+                'menimbang' => filled($row['menimbang'] ?? null) ? $row['menimbang'] : $get('menimbang'),
+                'tugas' => filled($row['tugas'] ?? null) ? $row['tugas'] : ($get('tugas') ?: '-'),
+                'tujuan' => filled($row['tujuan'] ?? null) ? $row['tujuan'] : ($get('tujuan') ?: '-'),
+            ]);
+            $stMitra->setRelation('suratKeluar', new SuratKeluar(['nomor_lengkap' => $nomorSt]));
+
+            $p = new SuratTugasPeserta([
+                'nama_mitra' => $row['nama_mitra'] ?? 'Mitra',
+                'jabatan' => $row['jabatan'] ?? 'Mitra Statistik',
+            ]);
+            $p->setRelation('suratTugas', $stMitra);
+            $stMitra->setRelation('peserta', collect([$p]));
+
+            $items[] = [
+                'label' => ($idx + 1) . '. ' . ($row['nama_mitra'] ?? 'Mitra') . ' — ' . $nomorSt,
+                'st' => $stMitra,
+            ];
+        }
+
+        return $items;
+    }
+
+    public static function renderPreviewSwitcher(array $items, string $selectLabel): HtmlString
+    {
+        if (count($items) <= 1) {
+            $html = $items[0]['html'] ?? '';
+
+            return new HtmlString(
+                '<iframe srcdoc="' . e($html) . '" ' .
+                'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+            );
+        }
+
+        $options = collect($items)->map(fn ($item, $i) => '<option value="' . $i . '">' . e($item['label']) . '</option>')->implode('');
+        $frames = collect($items)->map(function ($item, $i) {
+            return '<div x-show="active === ' . $i . '" x-cloak>'
+                . '<iframe srcdoc="' . e($item['html']) . '" '
+                . 'style="width:100%; height:calc(100vh - 275px); min-height:260px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
+                . '</div>';
+        })->implode('');
+
+        return new HtmlString(
+            '<div x-data="{ active: 0 }" class="space-y-3">'
+            . '<div class="flex flex-wrap items-center gap-3 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">'
+            . '<label class="text-xs font-semibold text-slate-700 dark:text-slate-200">' . e($selectLabel) . ':</label>'
+            . '<select x-model.number="active" class="flex-1 min-w-[240px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm text-slate-800 dark:text-slate-100">'
+            . $options
+            . '</select>'
+            . '</div>'
+            . $frames
+            . '</div>'
+        );
     }
 
     public static function buildPreviewSuratTugas(callable $get): SuratTugas
