@@ -91,22 +91,20 @@ class SuratTugasResource extends Resource
                             $spreadsheet = new Spreadsheet();
                             $sheet = $spreadsheet->getActiveSheet();
                             $sheet->setTitle('Daftar Mitra');
-                            $headers = ['nama_lengkap', 'jabatan', 'uraian_tugas', 'tujuan', 'menimbang', 'tanggal_surat'];
+                            $headers = ['nama_lengkap', 'uraian_tugas', 'menimbang', 'tanggal_surat'];
                             foreach ($headers as $colIdx => $h) {
                                 $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1) . '1';
                                 $sheet->setCellValue($cell, $h);
                             }
                             $sheet->fromArray([
-                                ['Budi Santoso', 'Mitra Statistik', 'Melakukan Pencacahan Lapangan Susenas Wilayah A', 'Kecamatan Lubuklinggau Timur I', '', '2026-12-22'],
-                                ['Siti Aminah', 'Petugas Pendataan Lapangan', '', '', '', ''],
+                                ['Budi Santoso', 'Melakukan Pencacahan Lapangan Susenas Wilayah A', '', '2026-12-22'],
+                                ['Siti Aminah', '', '', ''],
                             ], null, 'A2');
-                            $sheet->getStyle('A1:F1')->getFont()->setBold(true);
+                            $sheet->getStyle('A1:D1')->getFont()->setBold(true);
                             $sheet->getColumnDimension('A')->setWidth(28);
-                            $sheet->getColumnDimension('B')->setWidth(26);
-                            $sheet->getColumnDimension('C')->setWidth(42);
-                            $sheet->getColumnDimension('D')->setWidth(28);
-                            $sheet->getColumnDimension('E')->setWidth(28);
-                            $sheet->getColumnDimension('F')->setWidth(16);
+                            $sheet->getColumnDimension('B')->setWidth(46);
+                            $sheet->getColumnDimension('C')->setWidth(32);
+                            $sheet->getColumnDimension('D')->setWidth(16);
 
                             $tmp = tempnam(sys_get_temp_dir(), 'mitra_tpl_') . '.xlsx';
                             (new Xlsx($spreadsheet))->save($tmp);
@@ -119,7 +117,7 @@ class SuratTugasResource extends Resource
                         ->icon(Heroicon::OutlinedArrowUpTray)
                         ->color('info')
                         ->modalHeading('Impor Daftar Mitra Statistik dari Excel')
-                        ->modalDescription('Kolom wajib: nama_lengkap. Kolom opsional: jabatan, uraian_tugas, tujuan, menimbang, tanggal_surat (kosongkan jika sama dengan form di bawah).')
+                        ->modalDescription('Kolom wajib: nama_lengkap. Kolom opsional: uraian_tugas, menimbang, tanggal_surat (jabatan otomatis "Mitra Statistik").')
                         ->form([
                             FileUpload::make('file_excel')
                                 ->label('File Excel / CSV Daftar Mitra')
@@ -144,11 +142,9 @@ class SuratTugasResource extends Resource
                             $imported = [];
                             foreach ($rows as $i => $row) {
                                 $nama = trim((string) ($row[0] ?? ''));
-                                $jabatan = trim((string) ($row[1] ?? ''));
-                                $tugasKhusus = trim((string) ($row[2] ?? ''));
-                                $tujuanKhusus = trim((string) ($row[3] ?? ''));
-                                $menimbangKhusus = trim((string) ($row[4] ?? ''));
-                                $tglRaw = $row[5] ?? null;
+                                $tugasKhusus = trim((string) ($row[1] ?? ''));
+                                $menimbangKhusus = trim((string) ($row[2] ?? ''));
+                                $tglRaw = $row[3] ?? null;
 
                                 if ($nama === '' || ($i === 0 && in_array(strtolower($nama), ['nama', 'nama_lengkap', 'nama lengkap', 'nama mitra'], true))) {
                                     continue;
@@ -170,9 +166,8 @@ class SuratTugasResource extends Resource
                                     'user_id' => null,
                                     'nama_mitra' => $nama,
                                     'nip' => null,
-                                    'jabatan' => $jabatan !== '' ? $jabatan : 'Mitra Statistik',
+                                    'jabatan' => 'Mitra Statistik',
                                     'tugas' => $tugasKhusus !== '' ? $tugasKhusus : null,
-                                    'tujuan' => $tujuanKhusus !== '' ? $tujuanKhusus : null,
                                     'menimbang' => $menimbangKhusus !== '' ? $menimbangKhusus : null,
                                     'tanggal_surat' => $tglKhusus,
                                 ];
@@ -262,12 +257,12 @@ class SuratTugasResource extends Resource
                                         }
                                     }),
 
-                                TextInput::make('tugas')
-                                    ->label('Tugas Khusus Mitra (Opsional)')
-                                    ->placeholder('Kosongkan jika sama dengan form di bawah')
+                                TextInput::make('nama_mitra')
+                                    ->label('Nama Lengkap')
                                     ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'MITRA')
                                     ->live(onBlur: true)
-                                    ->maxLength(500),
+                                    ->required(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'MITRA')
+                                    ->maxLength(150),
                             ]),
 
                             Grid::make(['default' => 1, 'md' => 3])
@@ -278,12 +273,12 @@ class SuratTugasResource extends Resource
                                     TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
                                 ]),
 
-                            Grid::make(['default' => 1, 'md' => 2])
+                            TextInput::make('tugas')
+                                ->label('Tugas Khusus Mitra (Opsional)')
+                                ->placeholder('Kosongkan jika sama dengan form Informasi Surat Tugas di bawah')
                                 ->visible(fn ($get) => ($get('tipe_peserta') ?? 'PEGAWAI') === 'MITRA')
-                                ->schema([
-                                    TextInput::make('nama_mitra')->label('Nama Lengkap')->live(onBlur: true)->required()->maxLength(150),
-                                    TextInput::make('jabatan')->label('Jabatan')->maxLength(120),
-                                ]),
+                                ->live(onBlur: true)
+                                ->maxLength(500),
                         ]),
                 ]),
 
@@ -544,7 +539,10 @@ class SuratTugasResource extends Resource
                 ->columns(2)
                 ->schema([
                     TextInput::make('nama_mitra')->label('Nama Lengkap (Kepada)')->required()->maxLength(150),
-                    TextInput::make('jabatan')->label('Jabatan (Kepada)')->maxLength(120),
+                    TextInput::make('jabatan')
+                        ->label('Jabatan (Kepada)')
+                        ->visible(fn ($record) => filled($record?->user_id))
+                        ->maxLength(120),
                     TextInput::make('nip')
                         ->label('NIP')
                         ->visible(fn ($record) => filled($record?->user_id))
