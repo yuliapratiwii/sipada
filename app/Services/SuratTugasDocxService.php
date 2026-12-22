@@ -101,7 +101,7 @@ class SuratTugasDocxService
         $r1->addCell(300)->addText(':', ['size' => 10.5], ['spaceAfter' => 40]);
         $c1 = $r1->addCell(7600);
         foreach ($d['menimbangLines'] as $line) {
-            $c1->addText($line, ['size' => 10.5], ['spaceAfter' => 40, 'alignment' => Jc::BOTH]);
+            $c1->addText($line, ['size' => 10.5], ['spaceAfter' => 40, 'alignment' => Jc::BOTH, 'indentation' => ['left' => 320, 'hanging' => 320]]);
         }
 
         $r2 = $table->addRow();
@@ -109,7 +109,7 @@ class SuratTugasDocxService
         $r2->addCell(300)->addText(':', ['size' => 10.5], ['spaceAfter' => 40]);
         $c2 = $r2->addCell(7600);
         foreach ($d['mengingatList'] as $line) {
-            $c2->addText($line, ['size' => 10.5], ['spaceAfter' => 40, 'alignment' => Jc::BOTH]);
+            $c2->addText($line, ['size' => 10.5], ['spaceAfter' => 40, 'alignment' => Jc::BOTH, 'indentation' => ['left' => 320, 'hanging' => 320]]);
         }
 
         $section->addTextBreak(1);

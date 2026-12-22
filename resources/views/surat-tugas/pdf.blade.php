@@ -49,18 +49,36 @@
             <td class="col-label">Menimbang</td>
             <td class="col-colon">:</td>
             <td>
-                @foreach ($menimbangLines as $line)
-                    <div class="list-line">{{ $line }}</div>
-                @endforeach
+                <table style="width: 100%; border-collapse: collapse;">
+                    @foreach ($menimbangLines as $line)
+                        @if (preg_match('/^([a-z0-9]+\.)\s+(.*)$/iu', $line, $m))
+                            <tr>
+                                <td style="width: 22px; padding: 0 0 3px 0; vertical-align: top;">{{ $m[1] }}</td>
+                                <td style="padding: 0 0 3px 0; text-align: justify;">{{ $m[2] }}</td>
+                            </tr>
+                        @else
+                            <tr><td colspan="2" style="padding: 0 0 3px 0; text-align: justify;">{{ $line }}</td></tr>
+                        @endif
+                    @endforeach
+                </table>
             </td>
         </tr>
         <tr>
             <td class="col-label">Mengingat</td>
             <td class="col-colon">:</td>
             <td>
-                @foreach ($mengingatList as $line)
-                    <div class="list-line">{{ $line }}</div>
-                @endforeach
+                <table style="width: 100%; border-collapse: collapse;">
+                    @foreach ($mengingatList as $line)
+                        @if (preg_match('/^([a-z0-9]+\.)\s+(.*)$/iu', $line, $m))
+                            <tr>
+                                <td style="width: 22px; padding: 0 0 3px 0; vertical-align: top;">{{ $m[1] }}</td>
+                                <td style="padding: 0 0 3px 0; text-align: justify;">{{ $m[2] }}</td>
+                            </tr>
+                        @else
+                            <tr><td colspan="2" style="padding: 0 0 3px 0; text-align: justify;">{{ $line }}</td></tr>
+                        @endif
+                    @endforeach
+                </table>
             </td>
         </tr>
     </table>
