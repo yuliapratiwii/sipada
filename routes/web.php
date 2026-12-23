@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PreviewDrafController;
 use App\Http\Controllers\SpdDokumenController;
 use App\Http\Controllers\SuratKeluarDokumenController;
 use App\Http\Controllers\SuratTugasDokumenController;
@@ -31,6 +32,9 @@ Route::middleware('auth')->group(function () {
         ->name('surat-tugas.pdf');
     Route::get('/surat-tugas/{suratTugas}/docx', [SuratTugasDokumenController::class, 'docx'])
         ->name('surat-tugas.docx');
+
+    Route::get('/preview-draf/{key}', [PreviewDrafController::class, 'show'])
+        ->name('preview.draf');
 
     Route::get('/uploads/{path}', function (string $path) {
         $clean = ltrim(str_replace('..', '', $path), '/');

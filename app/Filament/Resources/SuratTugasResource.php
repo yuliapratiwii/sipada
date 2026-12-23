@@ -398,12 +398,7 @@ class SuratTugasResource extends Resource
                             ->label('Pratinjau Draf Surat Tugas (A4)')
                             ->icon(Heroicon::OutlinedEye)
                             ->color('primary')
-                            ->modalHeading('Pratinjau Draf Surat Tugas (A4)')
-                            ->modalDescription('Pilih peserta pada dropdown jika ada beberapa Surat Tugas terpisah. Klik "Buat" untuk mengunci nomor resmi lalu mengunduh atau mencetak.')
-                            ->modalWidth(Width::Screen)
-                            ->modalSubmitAction(false)
-                            ->modalCancelActionLabel('Tutup')
-                            ->modalContent(function ($get) {
+                            ->url(function ($get) {
                                 $items = collect(static::buildPreviewSuratTugasList($get))->map(function (array $entry) {
                                     $data = SuratTugasDocxService::prepareData($entry['st']);
                                     $data['isPreview'] = true;
@@ -414,8 +409,14 @@ class SuratTugasResource extends Resource
                                     ];
                                 })->all();
 
-                                return static::renderPreviewSwitcher($items, 'Pilih Surat Tugas yang Ingin Dilihat');
-                            }),
+                                $key = 'st_' . (auth()->id() ?? 'guest');
+                                Cache::put("sipada_preview_{$key}", [
+                                    'label' => 'Pilih Surat Tugas yang Ingin Dilihat',
+                                    'items' => $items,
+                                ], now()->addMinutes(15));
+
+                                return route('preview.draf', ['key' => $key]);
+                            }, true),
                     ]),
                 ]),
 
@@ -503,12 +504,7 @@ class SuratTugasResource extends Resource
                             ->label('Pratinjau Draf SPD (A4)')
                             ->icon(Heroicon::OutlinedDocumentText)
                             ->color('info')
-                            ->modalHeading('Pratinjau Draf SPD (A4)')
-                            ->modalDescription('Menampilkan pratinjau draf SPD untuk seluruh peserta pegawai yang dipilih. Klik "Buat" untuk menerbitkan nomor SPD resmi lalu mencetak atau mengunduh PDF / Word.')
-                            ->modalWidth(Width::Screen)
-                            ->modalSubmitAction(false)
-                            ->modalCancelActionLabel('Tutup')
-                            ->modalContent(function ($get) {
+                            ->url(function ($get) {
                                 $st = static::buildPreviewSuratTugas($get);
                                 $pegawaiList = $st->peserta->filter(fn ($p) => filled($p->nomor_spd))->values();
                                 if ($pegawaiList->isEmpty()) {
@@ -527,8 +523,14 @@ class SuratTugasResource extends Resource
                                     ];
                                 })->all();
 
-                                return static::renderPreviewSwitcher($items, 'Pilih SPD Pegawai yang Ingin Dilihat');
-                            }),
+                                $key = 'spd_' . (auth()->id() ?? 'guest');
+                                Cache::put("sipada_preview_{$key}", [
+                                    'label' => 'Pilih SPD Pegawai yang Ingin Dilihat',
+                                    'items' => $items,
+                                ], now()->addMinutes(15));
+
+                                return route('preview.draf', ['key' => $key]);
+                            }, true),
                     ]),
                 ]),
 

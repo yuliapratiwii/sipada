@@ -254,20 +254,14 @@ class SuratKeluarResource extends Resource
                                         ->label('Pratinjau Draf (A4)')
                                         ->icon(Heroicon::OutlinedEye)
                                         ->color('primary')
-                                        ->modalHeading('Pratinjau Draf Dokumen Surat (A4)')
-                                        ->modalDescription('Ini adalah pratinjau draf. Klik "Terbitkan Nomor" untuk mengunci nomor resmi lalu mengunduh PDF / Word atau mencetak.')
-                                        ->modalWidth(Width::Screen)
-                                        ->modalSubmitAction(false)
-                                        ->modalCancelActionLabel('Tutup')
-                                        ->modalContent(function ($get) {
+                                        ->url(function ($get) {
                                             $surat = static::buildPreviewSurat($get);
                                             $html = view('surat-keluar.cetak', ['surat' => $surat, 'isPreview' => true])->render();
+                                            $key = 'sk_' . (auth()->id() ?? 'guest');
+                                            Cache::put("sipada_preview_{$key}", $html, now()->addMinutes(15));
 
-                                            return new HtmlString(
-                                                '<iframe id="sipada-live-preview-frame" srcdoc="' . e($html) . '" ' .
-                                                'style="width:100%; height:calc(100vh - 220px); min-height:280px; border:1px solid #323639; border-radius:8px; background:#525659;"></iframe>'
-                                            );
-                                        }),
+                                            return route('preview.draf', ['key' => $key]);
+                                        }, true),
                                 ])->columnSpan(2),
                             ]),
                     ]),

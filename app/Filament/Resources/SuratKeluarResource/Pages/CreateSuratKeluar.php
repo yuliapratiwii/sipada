@@ -37,8 +37,18 @@ class CreateSuratKeluar extends CreateRecord
         Notification::make()
             ->warning()
             ->title('Kolom wajib belum diisi')
-            ->body('Silakan lengkapi semua kolom bertanda (*) terlebih dahulu sebelum menerbitkan nomor surat.')
+            ->body('Silakan lengkapi kolom bertanda (*) yang ditandai merah sebelum menerbitkan nomor surat.')
             ->send();
+
+        $this->js(<<<'JS'
+            setTimeout(() => {
+                const el = document.querySelector('[aria-invalid="true"], .fi-invalid, .fi-fo-field-wrp-error input, .fi-fo-field-wrp-error textarea, .fi-fo-field-wrp-error select');
+                if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    el.focus?.({ preventScroll: true });
+                }
+            }, 80);
+        JS);
     }
 
     protected function getRedirectUrl(): string
