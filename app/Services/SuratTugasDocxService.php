@@ -6,6 +6,7 @@ use App\Models\SuratTugas;
 use Carbon\Carbon;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\SimpleType\Jc;
 
 class SuratTugasDocxService
@@ -60,6 +61,7 @@ class SuratTugasDocxService
 
     public function generate(SuratTugas $st): string
     {
+        Settings::setOutputEscapingEnabled(true);
         $d = self::prepareData($st);
 
         $phpWord = new PhpWord();

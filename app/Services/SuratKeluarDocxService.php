@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Models\SuratKeluar;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\SimpleType\Jc;
 
 class SuratKeluarDocxService
 {
     public function generate(SuratKeluar $surat): string
     {
+        Settings::setOutputEscapingEnabled(true);
+
         if ($surat->jenis === 'Nota Dinas') {
             return $this->generateNotaDinas($surat);
         }

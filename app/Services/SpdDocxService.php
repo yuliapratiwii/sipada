@@ -6,6 +6,7 @@ use App\Models\SuratTugasPeserta;
 use Carbon\Carbon;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\SimpleType\Jc;
 
 class SpdDocxService
@@ -63,6 +64,7 @@ class SpdDocxService
 
     public function generate(SuratTugasPeserta $peserta): string
     {
+        Settings::setOutputEscapingEnabled(true);
         $d = self::prepareData($peserta);
         $st = $d['st'];
 
